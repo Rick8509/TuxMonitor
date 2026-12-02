@@ -1,0 +1,45 @@
+name: Checks
+
+# Tests every push to dev and main and every pull request. main only accepts a
+# merge when both jobs pass, so rename a job only together with main's settings.
+# Run the same checks locally with `make check`.
+
+on:
+  push:
+    # dev is where the work happens; main gets it through pull requests.
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  widget:
+    name: Top bar widget (JavaScript, settings schema, metadata)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglib2.0-bin
+      - run: make check-widget
+
+  app:
+    name: App and installer (Python, shell scripts, desktop file)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends desktop-file-utils
+      - run: make check-app

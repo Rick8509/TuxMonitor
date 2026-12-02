@@ -1,6 +1,6 @@
 UUID := tuxmonitor@rick8509.github.io
 
-.PHONY: install uninstall run zip clean
+.PHONY: install uninstall run check check-widget check-app zip clean
 
 install:          ## Install app + extension for the current user
 	./install.sh
@@ -10,6 +10,21 @@ uninstall:        ## Remove TuxMonitor
 
 run:              ## Run the app straight from the source tree
 	cd app && python3 -m tuxmonitor
+
+check: check-widget check-app   ## Run the same checks as GitHub
+
+check-widget:     ## Top bar widget: JavaScript syntax, settings schema, metadata
+	@for f in extension/*.js; do node --input-type=module --check < "$$f" || { echo "in $$f"; exit 1; }; done
+	python3 -m json.tool extension/metadata.json > /dev/null
+	glib-compile-schemas --strict --dry-run extension/schemas
+	@echo "Top bar widget: OK"
+
+check-app:        ## App and installer: Python syntax, shell scripts, desktop file
+	python3 -m compileall -q app
+	bash -n install.sh
+	bash -n uninstall.sh
+	desktop-file-validate data/*.desktop
+	@echo "App and installer: OK"
 
 zip:              ## Build a zip for extensions.gnome.org
 	mkdir -p dist
