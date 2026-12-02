@@ -1,0 +1,128 @@
+<div align="center">
+
+<img src="data/icons/io.github.Rick8509.TuxMonitor.svg" width="112" alt="TuxMonitor icon">
+
+# TuxMonitor
+
+**A live system monitor for Linux, right in your GNOME top bar.**<br>
+CPU, memory, disks, network, temperatures and processes at a glance, with the full app one click away.
+
+[![Checks](https://github.com/Rick8509/TuxMonitor/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Rick8509/TuxMonitor/actions/workflows/checks.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+![GNOME 48 to 50](https://img.shields.io/badge/GNOME-48%20to%2050-informational)
+
+[Features](#features) · [Screenshots](#screenshots) · [Install](#install) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+![TuxMonitor's Overview page: rings for CPU, memory, disk and temperature, and live charts](docs/screenshots/overview.png)
+
+## How it works
+
+TuxMonitor comes in two parts that work together:
+
+| | What it does |
+|---|---|
+| **Top bar widget** | Small live readouts for CPU, memory, network, disk and temperature, always in view. |
+| **Left-click** it | A dashboard drops down: usage rings (or line graphs), network speed and the busiest processes right now. Click a card to open that page in the app. |
+| **Right-click** it | Opens the full **TuxMonitor** app. |
+
+## Features
+
+### Top bar and dropdown
+- Choose what the top bar shows: CPU, memory, network speed, disk activity and CPU temperature, with optional mini graphs
+- A dropdown with usage rings for CPU, memory, disk and temperature, or line graphs if you prefer
+- The five busiest processes, updated live while the dropdown is open
+- Settings for icons, position in the top bar (left, center or right), order and refresh rate
+- Light on your computer: reads `/proc` and `/sys` directly, and only looks at processes while the dropdown is open
+
+### The app
+- **Overview**: rings for CPU, memory, disk and temperature, live charts and the top processes
+- **Processes**: sort, search, and show all processes or only yours; end, kill, stop and continue them (asks for your password when needed); double-click one for details like its command line, open files and connections
+- **CPU**: total and kernel load, frequency, load average, context switches and a tile per thread
+- **Memory**: what your memory is used for, swap, history and the biggest users
+- **Storage**: read and write speed, space used on every drive, and activity per disk
+- **Network**: download and upload speed, totals, and each network device's addresses and link speed
+- **Sensors**: every temperature sensor, grouped by chip, plus fans and battery
+- **System**: your Linux version, kernel, desktop, CPU, graphics and memory, with **Copy system info** for bug reports
+- Point at any chart for exact values, and **Pause** to freeze the charts and look closer
+- Light and dark look, and keyboard shortcuts
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/cpu.png" alt="The CPU page with load, frequency and a tile per thread"><br><sub><b>CPU</b>: load, frequency and a tile per thread</sub></td>
+    <td width="50%"><img src="docs/screenshots/sensors.png" alt="The Sensors page with temperatures and the battery"><br><sub><b>Sensors</b>: temperatures, fans and battery</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/dropdown.png" alt="The dropdown under the top bar widget, with usage rings, network speed and the busiest processes" width="420"><br><sub><b>The dropdown</b>: usage rings, network speed and the busiest processes</sub></td>
+  </tr>
+</table>
+
+## Install
+
+**Requirements:** GNOME 48, 49 or 50 for the top bar widget, and GTK 4.14 and libadwaita 1.8 or newer for the app (for example Ubuntu 25.10, Fedora 43, Arch or newer).
+
+1. Install what TuxMonitor needs:
+
+   | Your Linux | Command |
+   |---|---|
+   | Ubuntu, Debian | `sudo apt install git python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-psutil` |
+   | Fedora | `sudo dnf install git python3-gobject gtk4 libadwaita python3-psutil` |
+   | Arch | `sudo pacman -S git python-gobject gtk4 libadwaita python-psutil` |
+
+2. Download TuxMonitor and install it:
+
+   ```bash
+   git clone https://github.com/Rick8509/TuxMonitor.git
+   cd TuxMonitor
+   ./install.sh
+   ```
+
+3. **Log out and back in** once, so GNOME picks up the new top bar widget.
+
+Everything goes into your home folder (`~/.local`), so no admin password is needed. TuxMonitor then appears in your app menu.
+
+- **Only one part:** `./install.sh --app-only` (the app works on any desktop) or `./install.sh --extension-only`.
+- **Updating:** `git pull`, then `./install.sh` again. Log out and back in if the widget changed.
+- **Uninstalling:** `./uninstall.sh`. Add `--purge` to delete your settings too.
+
+## Using TuxMonitor
+
+| To | Do this |
+|---|---|
+| See the dashboard | Left-click the top bar widget |
+| Open the app | Right-click the widget, or open **TuxMonitor** from your apps |
+| Jump to a page | Click a card in the dropdown, or run `tuxmonitor --page cpu` (overview, processes, cpu, memory, storage, network, sensors, system) |
+| Change the widget | The gear button in the dropdown, or the Extensions app |
+
+<details>
+<summary><b>Keyboard shortcuts</b></summary>
+
+| Action | Shortcut |
+|---|---|
+| Go to a page | `Ctrl+1` … `Ctrl+8` |
+| Search processes | `Ctrl+F` |
+| Pause or continue live updates | `Ctrl+P` |
+| End the selected process | `Delete` |
+| Process details | `Enter` |
+| Show all shortcuts | `Ctrl+?` |
+| Quit | `Ctrl+Q` |
+</details>
+
+## Your settings
+
+The app keeps its settings (last page, window size, refresh rate) in `~/.config/tuxmonitor/settings.json`. GNOME stores the widget's settings under `/org/gnome/shell/extensions/tuxmonitor/`. TuxMonitor doesn't send anything over the internet.
+
+## Contributing
+
+Bug reports, ideas and code are all welcome.
+
+- **Found a bug or have an idea?** [Open an issue](https://github.com/Rick8509/TuxMonitor/issues/new/choose).
+- **Found a security problem?** Please report it privately: see [SECURITY.md](SECURITY.md).
+- **Want to work on the code?** [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run TuxMonitor from the code, how it's organized and how to test changes.
+
+## License
+
+TuxMonitor is free software under the [GNU General Public License v3.0 or later](LICENSE). It's built with [GTK 4](https://gtk.org), [libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/), [PyGObject](https://pygobject.gnome.org) and [psutil](https://github.com/giampaolo/psutil).
