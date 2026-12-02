@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
+import Gtk from 'gi://Gtk';
+
+import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+export default class TuxMonitorPreferences extends ExtensionPreferences {
+    fillPreferencesWindow(window) {
+        const settings = this.getSettings();
+        window.set_default_size(560, 720);
+        window._settings = settings; // keep alive with the window
+
+        const page = new Adw.PreferencesPage({
+            title: _('General'),
+            icon_name: 'preferences-system-symbolic',
+        });
+        window.add(page);
+
+        // --- Top bar metrics ---
+        const metrics = new Adw.PreferencesGroup({
+            title: _('Top Bar'),
+            description: _('Choose what is shown in the top bar indicator.'),
+        });
+        page.add(metrics);
+
+        const addSwitch = (group, key, title, subtitle = '') => {
+            const row = new Adw.SwitchRow({title, subtitle});
+            settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+            group.add(row);
+            return row;
+        };
+
+        addSwitch(metrics, 'show-cpu', _('CPU usage'));
+        addSwitch(metrics, 'show-memory', _('Memory usage'));
+        addSwitch(metrics, 'show-network', _('Network speed'), _('Download and upload rate'));
+        addSwitch(metrics, 'show-disk', _('Disk activity'), _('Read and write rate'));
+        addSwitch(metrics, 'show-temperature', _('CPU temperature'));
+        addSwitch(metrics, 'show-graphs', _('Mini graphs'), _('Tiny live graphs next to each value'));
+
+        // --- Dropdown ---
+        const dropdown = new Adw.PreferencesGroup({
+            title: _('Dropdown'),
+            description: _('The live dashboard shown when you left-click the indicator.'),
+        });
+        page.add(dropdown);
+        const styles = ['rings', 'lines'];
+        const styleRow = new Adw.ComboRow({
+            title: _('Graph style'),
+            subtitle: _('Usage rings or history line graphs'),
+            model: Gtk.StringList.new([_('Rings'), _('Line graphs')]),
+        });
+        styleRow.selected = Math.max(0, styles.indexOf(settings.get_string('dropdown-style')));
+        styleRow.connect('notify::selected', () =>
+            settings.set_string('dropdown-style', styles[styleRow.selected]));
+        dropdown.add(styleRow);
+        addSwitch(dropdown, 'show-top-processes', _('Top processes'));
+
+        // --- Appearance ---
+        const look = new Adw.PreferencesGroup({title: _('Appearance')});
+        page.add(look);
+        addSwitch(look, 'show-icons', _('Icons'));
+
+        const positions = ['left', 'center', 'right'];
+        const posRow = new Adw.ComboRow({
+            title: _('Position'),
+            subtitle: _('Section of the top bar'),
+            model: Gtk.StringList.new([_('Left'), _('Center'), _('Right')]),
+        });
+        posRow.selected = Math.max(0, positions.indexOf(settings.get_string('panel-position')));
+        posRow.connect('notify::selected', () =>
+            settings.set_string('panel-position', positions[posRow.selected]));
+        look.add(posRow);
+
+        const indexRow = new Adw.SpinRow({
+            title: _('Order'),
+            subtitle: _('Index inside the section (0 = first, -1 = last)'),
+            adjustment: new Gtk.Adjustment({lower: -1, upper: 20, step_increment: 1}),
+        });
+        settings.bind('panel-index', indexRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        look.add(indexRow);
+
+        // --- Behaviour ---
+        const behaviour = new Adw.PreferencesGroup({title: _('Behaviour')});
+        page.add(behaviour);
+        const intervalRow = new Adw.SpinRow({
+            title: _('Refresh interval'),
+            subtitle: _('Seconds between updates'),
+            digits: 1,
+            adjustment: new Gtk.Adjustment({lower: 0.5, upper: 10, step_increment: 0.5, page_increment: 1}),
+        });
+        settings.bind('update-interval', intervalRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        behaviour.add(intervalRow);
+
+        const tips = new Adw.PreferencesGroup({
+            title: _('Tips'),
+            description: _('Left-click the indicator for the live dashboard. Right-click it to open the full TuxMonitor app. Click any card in the dashboard to jump straight to that page.'),
+        });
+        page.add(tips);
+    }
+}

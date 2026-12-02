@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+dist/
+*.zip
+extension/schemas/gschemas.compiled
+.vscode/
+.idea/

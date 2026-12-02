@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="tuxmonitor">
+  <enum id="org.gnome.shell.extensions.tuxmonitor.position">
+    <value nick="left" value="0"/>
+    <value nick="center" value="1"/>
+    <value nick="right" value="2"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.tuxmonitor.dropdown-style">
+    <value nick="rings" value="0"/>
+    <value nick="lines" value="1"/>
+  </enum>
+  <schema id="org.gnome.shell.extensions.tuxmonitor" path="/org/gnome/shell/extensions/tuxmonitor/">
+    <key name="update-interval" type="d">
+      <default>1.5</default>
+      <range min="0.5" max="10.0"/>
+      <summary>Refresh interval in seconds</summary>
+    </key>
+    <key name="show-cpu" type="b"><default>true</default><summary>Show CPU in the top bar</summary></key>
+    <key name="show-memory" type="b"><default>true</default><summary>Show memory in the top bar</summary></key>
+    <key name="show-network" type="b"><default>true</default><summary>Show network speed in the top bar</summary></key>
+    <key name="show-disk" type="b"><default>false</default><summary>Show disk I/O in the top bar</summary></key>
+    <key name="show-temperature" type="b"><default>false</default><summary>Show CPU temperature in the top bar</summary></key>
+    <key name="show-graphs" type="b"><default>false</default><summary>Show mini graphs in the top bar</summary></key>
+    <key name="show-icons" type="b"><default>true</default><summary>Show icons in the top bar</summary></key>
+    <key name="show-top-processes" type="b"><default>true</default><summary>Show top processes in the dropdown</summary></key>
+    <key name="dropdown-style" enum="org.gnome.shell.extensions.tuxmonitor.dropdown-style">
+      <default>'rings'</default>
+      <summary>Dropdown graph style: rings or line graphs</summary>
+    </key>
+    <key name="panel-position" enum="org.gnome.shell.extensions.tuxmonitor.position">
+      <default>'right'</default>
+      <summary>Position in the top bar</summary>
+    </key>
+    <key name="panel-index" type="i">
+      <default>0</default>
+      <range min="-1" max="20"/>
+      <summary>Index inside the chosen top bar section</summary>
+    </key>
+  </schema>
+</schemalist>

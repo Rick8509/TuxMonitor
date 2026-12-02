@@ -1,0 +1,812 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// TuxMonitor — GNOME Shell top bar indicator.
+//
+//  • Top bar: compact live readouts (CPU, memory, network, disk, temperature)
+//  • Left-click: a glanceable live dashboard dropdown
+//  • Right-click: opens the full TuxMonitor desktop app
+
+import GObject from 'gi://GObject';
+import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
+import St from 'gi://St';
+import Clutter from 'gi://Clutter';
+import Pango from 'gi://Pango';
+import Cairo from 'cairo';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as Util from 'resource:///org/gnome/shell/misc/util.js';
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import {StatsReader, History, formatBytes, formatRate, formatRateCompact, formatDuration} from './stats.js';
+
+const APP_ID = 'io.github.Rick8509.TuxMonitor';
+const VERTICAL = Clutter.Orientation.VERTICAL;
+
+// Accent palette, shared with the desktop app.
+const COLORS = {
+    cpu: [0.545, 0.482, 1.0],      // #8b7bff
+    memory: [0.180, 0.769, 0.714], // #2ec4b6
+    down: [0.298, 0.788, 0.941],   // #4cc9f0
+    up: [0.957, 0.447, 0.714],     // #f472b6
+    read: [0.984, 0.749, 0.141],   // #fbbf24
+    write: [0.976, 0.451, 0.086],  // #f97316
+    temp: [0.984, 0.443, 0.522],   // #fb7185
+};
+
+const hex = ([r, g, b]) => `#${[r, g, b].map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
+
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+
+function tempColor(t) {
+    if (t >= 85)
+        return '#f43f5e';
+    if (t >= 70)
+        return '#fb923c';
+    return '#34d399';
+}
+
+/* ------------------------------------------------------------------ */
+/* Sparkline                                                          */
+/* ------------------------------------------------------------------ */
+
+const Sparkline = GObject.registerClass(
+class TuxMonitorSparkline extends St.DrawingArea {
+    _init({series, max = null, minMax = 1, lineWidth = 1.5, fill = true, ...params}) {
+        super._init(params);
+        this._series = series;
+        this._max = max;
+        this._minMax = minMax;
+        this._lineWidth = lineWidth;
+        this._fill = fill;
+        this.connect('repaint', this._paint.bind(this));
+    }
+
+    _paint(area) {
+        const cr = area.get_context();
+        const [w, h] = area.get_surface_size();
+        try {
+            let max = this._max;
+            if (max === null) {
+                max = this._minMax;
+                for (const s of this._series) {
+                    for (const v of s.history.values)
+                        max = Math.max(max, v);
+                }
+                max *= 1.15;
+            }
+            const pad = this._lineWidth;
+            for (const s of this._series) {
+                const vals = s.history.values;
+                if (vals.length < 2)
+                    continue;
+                const step = w / (s.history.size - 1);
+                const x0 = w - (vals.length - 1) * step;
+                const y = v => h - pad - (Math.min(v, max) / max) * (h - pad * 2);
+                const pts = vals.map((v, i) => [x0 + i * step, y(v)]);
+
+                const trace = () => {
+                    cr.moveTo(pts[0][0], pts[0][1]);
+                    for (let i = 1; i < pts.length; i++) {
+                        const [px, py] = pts[i - 1];
+                        const [x, yy] = pts[i];
+                        const cx = (px + x) / 2;
+                        cr.curveTo(cx, py, cx, yy, x, yy);
+                    }
+                };
+                const [r, g, b] = s.color;
+
+                if (this._fill) {
+                    trace();
+                    cr.lineTo(pts[pts.length - 1][0], h);
+                    cr.lineTo(pts[0][0], h);
+                    cr.closePath();
+                    const grad = new Cairo.LinearGradient(0, 0, 0, h);
+                    grad.addColorStopRGBA(0, r, g, b, 0.45);
+                    grad.addColorStopRGBA(1, r, g, b, 0.02);
+                    cr.setSource(grad);
+                    cr.fill();
+                }
+
+                trace();
+                cr.setSourceRGBA(r, g, b, 1);
+                cr.setLineWidth(this._lineWidth);
+                cr.setLineJoin(Cairo.LineJoin.ROUND);
+                cr.setLineCap(Cairo.LineCap.ROUND);
+                cr.stroke();
+            }
+        } finally {
+            cr.$dispose();
+        }
+    }
+});
+
+/* ------------------------------------------------------------------ */
+/* Top bar item                                                       */
+/* ------------------------------------------------------------------ */
+
+const PanelItem = GObject.registerClass(
+class TuxMonitorPanelItem extends St.BoxLayout {
+    _init({gicon, color, series = [], max = null, minMax = 1, labelWidthClass = ''}) {
+        super._init({style_class: 'tuxmonitor-panel-item', y_align: Clutter.ActorAlign.CENTER});
+        this.icon = new St.Icon({
+            gicon,
+            style_class: 'tuxmonitor-panel-icon',
+            style: `color: ${hex(color)};`,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.graph = new Sparkline({
+            series, max, minMax,
+            lineWidth: 1.2,
+            style_class: 'tuxmonitor-panel-graph',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.hasGraph = series.length > 0;
+        this.label = new St.Label({
+            text: '–',
+            style_class: `tuxmonitor-panel-label ${labelWidthClass}`,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.add_child(this.icon);
+        this.add_child(this.graph);
+        this.add_child(this.label);
+    }
+
+    configure(showIcon, showGraph) {
+        this.icon.visible = showIcon;
+        this.graph.visible = showGraph && this.hasGraph;
+    }
+});
+
+/* ------------------------------------------------------------------ */
+/* Ring gauge (dropdown "rings" style)                                */
+/* ------------------------------------------------------------------ */
+
+const RingArea = GObject.registerClass(
+class TuxMonitorRingArea extends St.DrawingArea {
+    _init(params) {
+        super._init(params);
+        this.fraction = 0;
+        this.color = [1, 1, 1];
+        this.connect('repaint', this._paint.bind(this));
+    }
+
+    _paint(area) {
+        const cr = area.get_context();
+        const [w, h] = area.get_surface_size();
+        try {
+            const thickness = 7;
+            const r = Math.min(w, h) / 2 - thickness / 2 - 1;
+            const cx = w / 2, cy = h / 2;
+            cr.setLineWidth(thickness);
+            cr.setLineCap(Cairo.LineCap.ROUND);
+            cr.setSourceRGBA(0.5, 0.5, 0.5, 0.22);
+            cr.arc(cx, cy, r, 0, 2 * Math.PI);
+            cr.stroke();
+            if (this.fraction > 0.002) {
+                const [cr_, cg, cb] = this.color;
+                const start = -Math.PI / 2;
+                cr.setSourceRGBA(cr_, cg, cb, 1);
+                cr.arc(cx, cy, r, start, start + 2 * Math.PI * Math.min(1, this.fraction));
+                cr.stroke();
+            }
+        } finally {
+            cr.$dispose();
+        }
+    }
+});
+
+const RingTile = GObject.registerClass(
+class TuxMonitorRingTile extends St.Button {
+    _init({title, color}) {
+        super._init({style_class: 'tuxmonitor-ring-tile', x_expand: true, can_focus: true, reactive: true});
+        this._color = color;
+        const box = new St.BoxLayout({orientation: VERTICAL, x_expand: true});
+        this.set_child(box);
+
+        const stack = new St.Widget({
+            layout_manager: new Clutter.BinLayout(),
+            x_align: Clutter.ActorAlign.CENTER,
+        });
+        this.ring = new RingArea({style_class: 'tuxmonitor-ring'});
+        this.ring.color = color;
+        this.value = new St.Label({
+            text: '–',
+            style_class: 'tuxmonitor-ring-value',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        stack.add_child(this.ring);
+        stack.add_child(this.value);
+        box.add_child(stack);
+
+        box.add_child(new St.Label({text: title, style_class: 'tuxmonitor-ring-title', x_align: Clutter.ActorAlign.CENTER}));
+        this.subtitle = new St.Label({text: ' ', style_class: 'tuxmonitor-ring-subtitle', x_align: Clutter.ActorAlign.CENTER});
+        this.subtitle.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        box.add_child(this.subtitle);
+    }
+
+    set(fraction, text, subtitle, color = null) {
+        this.ring.fraction = Math.max(0, Math.min(1, fraction));
+        this.ring.color = color ?? this._color;
+        this.value.text = text;
+        this.subtitle.text = subtitle;
+        this.ring.queue_repaint();
+    }
+});
+
+/* ------------------------------------------------------------------ */
+/* Dropdown card                                                      */
+/* ------------------------------------------------------------------ */
+
+const GlanceCard = GObject.registerClass(
+class TuxMonitorGlanceCard extends St.Button {
+    _init({title, gicon, color, series, max = null, minMax = 1}) {
+        super._init({
+            style_class: 'tuxmonitor-card',
+            x_expand: true,
+            can_focus: true,
+            reactive: true,
+        });
+        const box = new St.BoxLayout({orientation: VERTICAL, x_expand: true});
+        this.set_child(box);
+
+        const header = new St.BoxLayout({style_class: 'tuxmonitor-card-header'});
+        header.add_child(new St.Icon({
+            gicon,
+            style_class: 'tuxmonitor-card-icon',
+            style: `color: ${hex(color)};`,
+        }));
+        header.add_child(new St.Label({
+            text: title,
+            style_class: 'tuxmonitor-card-title',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        box.add_child(header);
+
+        this.value = new St.Label({text: '–', style_class: 'tuxmonitor-card-value'});
+        box.add_child(this.value);
+
+        this.graph = new Sparkline({
+            series, max, minMax,
+            lineWidth: 1.6,
+            style_class: 'tuxmonitor-card-graph',
+            x_expand: true,
+        });
+        box.add_child(this.graph);
+
+        this.subtitle = new St.Label({text: ' ', style_class: 'tuxmonitor-card-subtitle'});
+        this.subtitle.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        box.add_child(this.subtitle);
+    }
+});
+
+/* ------------------------------------------------------------------ */
+/* Indicator                                                          */
+/* ------------------------------------------------------------------ */
+
+const TuxMonitorIndicator = GObject.registerClass(
+class TuxMonitorIndicator extends PanelMenu.Button {
+    _init(ext) {
+        super._init(0.5, 'TuxMonitor', false);
+        this._ext = ext;
+        this._settings = ext.getSettings();
+        this._stats = new StatsReader();
+        this._timer = 0;
+        this._ticks = 0;
+        this._lastTime = 0;
+        this._root = this._stats.rootUsage();
+
+        // Split left-click (dropdown) from right-click (open the app).
+        if (this._clickGesture && Clutter.ClickGesture) {
+            // GNOME 49+: replace the stock gesture, which toggles the menu
+            // for every mouse button.
+            this.remove_action(this._clickGesture);
+            this._clickGesture = new Clutter.ClickGesture({recognize_on_press: true});
+            this._clickGesture.connect('recognize', gesture => {
+                const button = gesture.get_button();
+                if (button === Clutter.BUTTON_SECONDARY) {
+                    this.menu.close();
+                    this.launchApp();
+                } else if (button === Clutter.BUTTON_PRIMARY) {
+                    this.menu.toggle();
+                }
+            });
+            this.add_action(this._clickGesture);
+        } else {
+            // Older shells toggle the menu in vfunc_event; 'event' handlers
+            // run first, so stopping right-click here keeps the menu closed.
+            this.connect('event', (_actor, event) => {
+                if (event.type() === Clutter.EventType.BUTTON_PRESS &&
+                    event.get_button() === Clutter.BUTTON_SECONDARY) {
+                    this.menu.close();
+                    this.launchApp();
+                    return Clutter.EVENT_STOP;
+                }
+                return Clutter.EVENT_PROPAGATE;
+            });
+        }
+
+        const icon = name => Gio.icon_new_for_string(`${ext.path}/icons/${name}-symbolic.svg`);
+        this._icons = {
+            cpu: icon('tuxmonitor-cpu'),
+            memory: icon('tuxmonitor-memory'),
+            network: icon('tuxmonitor-network'),
+            storage: icon('tuxmonitor-storage'),
+            sensors: icon('tuxmonitor-sensors'),
+            pulse: icon('tuxmonitor-pulse'),
+        };
+
+        this._hist = {
+            cpu: new History(60),
+            memory: new History(60),
+            down: new History(60),
+            up: new History(60),
+            read: new History(60),
+            write: new History(60),
+            temp: new History(60),
+        };
+
+        // Panel graphs use a shorter window so they stay readable when tiny.
+        this._panelHist = {
+            cpu: new History(20),
+            memory: new History(20),
+            down: new History(20),
+            up: new History(20),
+            read: new History(20),
+            write: new History(20),
+        };
+
+        this._buildPanel();
+        this._buildMenu();
+
+        this._settings.connectObject(
+            'changed::update-interval', () => this._startTimer(),
+            'changed::show-cpu', () => this._applyPanelSettings(),
+            'changed::show-memory', () => this._applyPanelSettings(),
+            'changed::show-network', () => this._applyPanelSettings(),
+            'changed::show-disk', () => this._applyPanelSettings(),
+            'changed::show-temperature', () => this._applyPanelSettings(),
+            'changed::show-icons', () => this._applyPanelSettings(),
+            'changed::show-graphs', () => this._applyPanelSettings(),
+            'changed::show-top-processes', () => this._applyMenuSettings(),
+            'changed::dropdown-style', () => this._applyMenuSettings(),
+            this);
+
+        this.menu.connect('open-state-changed', (_m, open) => {
+            if (open) {
+                this._stats.resetProcesses();
+                this._root = this._stats.rootUsage();
+                this._updateMenu();
+            }
+        });
+
+        this._applyPanelSettings();
+        this._applyMenuSettings();
+        this._tick();
+        this._startTimer();
+    }
+
+    /* ---------- construction ---------- */
+
+    _buildPanel() {
+        const P = this._panelHist;
+        this._panelBox = new St.BoxLayout({style_class: 'tuxmonitor-panel-box'});
+        this._items = {
+            cpu: new PanelItem({
+                gicon: this._icons.cpu, color: COLORS.cpu,
+                series: [{history: P.cpu, color: COLORS.cpu}], max: 100,
+                labelWidthClass: 'tuxmonitor-w-pct',
+            }),
+            memory: new PanelItem({
+                gicon: this._icons.memory, color: COLORS.memory,
+                series: [{history: P.memory, color: COLORS.memory}], max: 100,
+                labelWidthClass: 'tuxmonitor-w-pct',
+            }),
+            network: new PanelItem({
+                gicon: this._icons.network, color: COLORS.down,
+                series: [{history: P.down, color: COLORS.down}, {history: P.up, color: COLORS.up}],
+                minMax: 20_000, labelWidthClass: 'tuxmonitor-w-net',
+            }),
+            disk: new PanelItem({
+                gicon: this._icons.storage, color: COLORS.read,
+                series: [{history: P.read, color: COLORS.read}, {history: P.write, color: COLORS.write}],
+                minMax: 100_000, labelWidthClass: 'tuxmonitor-w-net',
+            }),
+            temp: new PanelItem({
+                gicon: this._icons.sensors, color: COLORS.temp,
+                labelWidthClass: 'tuxmonitor-w-temp',
+            }),
+        };
+        for (const item of Object.values(this._items))
+            this._panelBox.add_child(item);
+
+        // Shown when the user hides every metric, so the button never vanishes.
+        this._fallbackIcon = new St.Icon({gicon: this._icons.pulse, style_class: 'system-status-icon'});
+        this._panelBox.add_child(this._fallbackIcon);
+
+        this.add_child(this._panelBox);
+    }
+
+    _buildMenu() {
+        this.menu.box.add_style_class_name('tuxmonitor-menu');
+        const H = this._hist;
+
+        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'tuxmonitor-menu-item'});
+        const root = new St.BoxLayout({orientation: VERTICAL, style_class: 'tuxmonitor-root', x_expand: true});
+        item.add_child(root);
+        this.menu.addMenuItem(item);
+
+        // Header
+        const header = new St.BoxLayout({style_class: 'tuxmonitor-header'});
+        const titles = new St.BoxLayout({orientation: VERTICAL, x_expand: true});
+        titles.add_child(new St.Label({text: GLib.get_host_name(), style_class: 'tuxmonitor-host'}));
+        this._uptimeLabel = new St.Label({text: '', style_class: 'tuxmonitor-dim'});
+        titles.add_child(this._uptimeLabel);
+        header.add_child(titles);
+        this._tempChip = new St.Label({text: '', style_class: 'tuxmonitor-chip', y_align: Clutter.ActorAlign.CENTER});
+        header.add_child(this._tempChip);
+        root.add_child(header);
+
+        // 2×2 cards
+        this._cards = {
+            cpu: new GlanceCard({
+                title: _('CPU'), gicon: this._icons.cpu, color: COLORS.cpu,
+                series: [{history: H.cpu, color: COLORS.cpu}], max: 100,
+            }),
+            memory: new GlanceCard({
+                title: _('Memory'), gicon: this._icons.memory, color: COLORS.memory,
+                series: [{history: H.memory, color: COLORS.memory}], max: 100,
+            }),
+            network: new GlanceCard({
+                title: _('Network'), gicon: this._icons.network, color: COLORS.down,
+                series: [{history: H.down, color: COLORS.down}, {history: H.up, color: COLORS.up}],
+                minMax: 50_000,
+            }),
+            disk: new GlanceCard({
+                title: _('Disk'), gicon: this._icons.storage, color: COLORS.read,
+                series: [{history: H.read, color: COLORS.read}, {history: H.write, color: COLORS.write}],
+                minMax: 500_000,
+            }),
+        };
+        const pages = {cpu: 'cpu', memory: 'memory', network: 'network', disk: 'storage'};
+        for (const [key, card] of Object.entries(this._cards))
+            card.connect('clicked', () => this.launchApp(pages[key]));
+
+        this._linesBox = new St.BoxLayout({orientation: VERTICAL, style_class: 'tuxmonitor-root-section'});
+        const row1 = new St.BoxLayout({style_class: 'tuxmonitor-row'});
+        row1.add_child(this._cards.cpu);
+        row1.add_child(this._cards.memory);
+        const row2 = new St.BoxLayout({style_class: 'tuxmonitor-row'});
+        row2.add_child(this._cards.network);
+        row2.add_child(this._cards.disk);
+        this._linesBox.add_child(row1);
+        this._linesBox.add_child(row2);
+        root.add_child(this._linesBox);
+
+        // Rings style: four rings like the app's Overview + a network strip
+        this._ringsBox = new St.BoxLayout({orientation: VERTICAL, style_class: 'tuxmonitor-root-section'});
+        const ringCard = new St.BoxLayout({style_class: 'tuxmonitor-rings-card'});
+        this._rings = {
+            cpu: new RingTile({title: _('CPU'), color: COLORS.cpu}),
+            memory: new RingTile({title: _('Memory'), color: COLORS.memory}),
+            disk: new RingTile({title: _('Disk'), color: COLORS.read}),
+            temp: new RingTile({title: _('Temp'), color: COLORS.temp}),
+        };
+        const ringPages = {cpu: 'cpu', memory: 'memory', disk: 'storage', temp: 'sensors'};
+        for (const [key, tile] of Object.entries(this._rings)) {
+            tile.connect('clicked', () => this.launchApp(ringPages[key]));
+            ringCard.add_child(tile);
+        }
+        this._ringsBox.add_child(ringCard);
+
+        const net = new St.Button({style_class: 'tuxmonitor-net-strip', x_expand: true, can_focus: true});
+        net.connect('clicked', () => this.launchApp('network'));
+        const netBox = new St.BoxLayout({x_expand: true});
+        netBox.add_child(new St.Icon({gicon: this._icons.network, style_class: 'tuxmonitor-card-icon', style: `color: ${hex(COLORS.down)};`, y_align: Clutter.ActorAlign.CENTER}));
+        netBox.add_child(new St.Label({text: _('Network'), style_class: 'tuxmonitor-card-title tuxmonitor-net-title', x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+        this._netDown = new St.Label({text: '', style_class: 'tuxmonitor-net-value', style: `color: ${hex(COLORS.down)};`, y_align: Clutter.ActorAlign.CENTER});
+        this._netUp = new St.Label({text: '', style_class: 'tuxmonitor-net-value', style: `color: ${hex(COLORS.up)};`, y_align: Clutter.ActorAlign.CENTER});
+        netBox.add_child(this._netDown);
+        netBox.add_child(this._netUp);
+        net.set_child(netBox);
+        this._ringsBox.add_child(net);
+        root.add_child(this._ringsBox);
+
+        // Top processes
+        this._procSection = new St.BoxLayout({orientation: VERTICAL, style_class: 'tuxmonitor-procs'});
+        const procHeader = new St.BoxLayout({style_class: 'tuxmonitor-procs-header'});
+        procHeader.add_child(new St.Label({text: _('Top processes'), style_class: 'tuxmonitor-section-title', x_expand: true}));
+        procHeader.add_child(new St.Label({text: _('CPU'), style_class: 'tuxmonitor-dim tuxmonitor-col-cpu'}));
+        procHeader.add_child(new St.Label({text: _('Memory'), style_class: 'tuxmonitor-dim tuxmonitor-col-mem'}));
+        this._procSection.add_child(procHeader);
+        this._procRows = [];
+        for (let i = 0; i < 5; i++) {
+            const row = new St.BoxLayout({style_class: 'tuxmonitor-proc-row'});
+            const name = new St.Label({text: '', style_class: 'tuxmonitor-proc-name', x_expand: true});
+            name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            const barBg = new St.Widget({style_class: 'tuxmonitor-proc-bar-bg', y_align: Clutter.ActorAlign.CENTER});
+            const bar = new St.Widget({style_class: 'tuxmonitor-proc-bar'});
+            barBg.add_child(bar);
+            const cpu = new St.Label({text: '', style_class: 'tuxmonitor-proc-value tuxmonitor-col-cpu'});
+            const mem = new St.Label({text: '', style_class: 'tuxmonitor-proc-value tuxmonitor-dim tuxmonitor-col-mem'});
+            row.add_child(name);
+            row.add_child(barBg);
+            row.add_child(cpu);
+            row.add_child(mem);
+            this._procSection.add_child(row);
+            this._procRows.push({row, name, bar, cpu, mem});
+        }
+        root.add_child(this._procSection);
+
+        // Footer
+        const footer = new St.BoxLayout({style_class: 'tuxmonitor-footer'});
+        const open = new St.Button({
+            style_class: 'tuxmonitor-button tuxmonitor-button-primary',
+            label: _('Open TuxMonitor'),
+            x_expand: true,
+            can_focus: true,
+        });
+        open.connect('clicked', () => this.launchApp());
+        const procs = new St.Button({
+            style_class: 'tuxmonitor-button',
+            label: _('Processes'),
+            x_expand: true,
+            can_focus: true,
+        });
+        procs.connect('clicked', () => this.launchApp('processes'));
+        const prefs = new St.Button({
+            style_class: 'tuxmonitor-button tuxmonitor-icon-button',
+            child: new St.Icon({icon_name: 'emblem-system-symbolic', icon_size: 16}),
+            can_focus: true,
+            accessible_name: _('Settings'),
+        });
+        prefs.connect('clicked', () => {
+            this.menu.close();
+            this._ext.openPreferences();
+        });
+        footer.add_child(open);
+        footer.add_child(procs);
+        footer.add_child(prefs);
+        root.add_child(footer);
+    }
+
+    /* ---------- settings ---------- */
+
+    _applyPanelSettings() {
+        const s = this._settings;
+        const icons = s.get_boolean('show-icons');
+        const graphs = s.get_boolean('show-graphs');
+        const vis = {
+            cpu: s.get_boolean('show-cpu'),
+            memory: s.get_boolean('show-memory'),
+            network: s.get_boolean('show-network'),
+            disk: s.get_boolean('show-disk'),
+            temp: s.get_boolean('show-temperature'),
+        };
+        for (const [key, item] of Object.entries(this._items)) {
+            item.visible = vis[key];
+            item.configure(icons, graphs);
+        }
+        this._fallbackIcon.visible = !Object.values(vis).some(Boolean);
+        this._updatePanel();
+    }
+
+    _applyMenuSettings() {
+        this._procSection.visible = this._settings.get_boolean('show-top-processes');
+        const rings = this._settings.get_string('dropdown-style') === 'rings';
+        this._ringsBox.visible = rings;
+        this._linesBox.visible = !rings;
+        if (this.menu.isOpen)
+            this._updateMenu();
+    }
+
+    /* ---------- timer ---------- */
+
+    _startTimer() {
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        const ms = Math.round(this._settings.get_double('update-interval') * 1000);
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+            this._tick();
+            return GLib.SOURCE_CONTINUE;
+        });
+        GLib.Source.set_name_by_id(this._timer, '[tuxmonitor] tick');
+    }
+
+    _tick() {
+        const now = GLib.get_monotonic_time() / 1e6;
+        const dt = this._lastTime ? now - this._lastTime : 0;
+        this._lastTime = now;
+        this._ticks++;
+
+        const s = this._stats;
+        this._cpu = s.cpu();
+        this._mem = s.memory();
+        this._net = s.network(dt);
+        this._disk = s.diskIO(dt);
+        this._temp = s.temperature();
+
+        if (dt > 0) {
+            for (const [k, v] of [
+                ['cpu', this._cpu], ['memory', this._mem.percent],
+                ['down', this._net.down], ['up', this._net.up],
+                ['read', this._disk.read], ['write', this._disk.write],
+            ]) {
+                this._hist[k].push(v);
+                this._panelHist[k].push(v);
+            }
+            if (this._temp !== null)
+                this._hist.temp.push(this._temp);
+        }
+
+        this._updatePanel();
+        if (this.menu.isOpen) {
+            if (this._ticks % 5 === 0)
+                this._root = s.rootUsage();
+            this._updateMenu();
+        }
+    }
+
+    /* ---------- rendering ---------- */
+
+    _updatePanel() {
+        if (this._cpu === undefined)
+            return;
+        const it = this._items;
+        it.cpu.label.text = `${Math.round(this._cpu)}%`;
+        it.memory.label.text = `${Math.round(this._mem.percent)}%`;
+        it.network.label.text = `↓${formatRateCompact(this._net.down)} ↑${formatRateCompact(this._net.up)}`;
+        it.disk.label.text = `R${formatRateCompact(this._disk.read)} W${formatRateCompact(this._disk.write)}`;
+        if (this._temp !== null) {
+            it.temp.label.text = `${Math.round(this._temp)}°`;
+            it.temp.icon.style = `color: ${tempColor(this._temp)};`;
+        } else {
+            it.temp.label.text = 'n/a';
+        }
+        for (const item of Object.values(it)) {
+            if (item.visible && item.graph.visible)
+                item.graph.queue_repaint();
+        }
+    }
+
+    _updateMenu() {
+        if (this._cpu === undefined)
+            return;
+        const s = this._stats;
+        const c = this._cards;
+
+        this._uptimeLabel.text = _('Up %s · load %s').format(
+            formatDuration(s.uptime()),
+            s.loadAvg().map(v => v.toFixed(2)).join('  '));
+
+        if (this._temp !== null) {
+            this._tempChip.visible = true;
+            this._tempChip.text = `${Math.round(this._temp)} °C`;
+            this._tempChip.style = `color: ${tempColor(this._temp)};`;
+        } else {
+            this._tempChip.visible = false;
+        }
+
+        const freq = s.frequency();
+        if (this._ringsBox.visible) {
+            const R = this._rings;
+            R.cpu.set(this._cpu / 100, `${Math.round(this._cpu)}%`,
+                freq ? `${freq.toFixed(2)} GHz` : _('%d threads').format(s.ncpu));
+            R.memory.set(this._mem.percent / 100, `${Math.round(this._mem.percent)}%`,
+                `${formatBytes(this._mem.used, 1)} / ${formatBytes(this._mem.total, 0)}`);
+            R.disk.set(this._root.percent / 100, `${Math.round(this._root.percent)}%`,
+                _('%s free').format(formatBytes(this._root.size - this._root.used, 0)));
+            if (this._temp !== null) {
+                R.temp.set(Math.min(1, this._temp / 100), `${Math.round(this._temp)}°`, _('CPU'),
+                    rgbOf(tempColor(this._temp)));
+            } else {
+                R.temp.set(0, 'n/a', _('no sensor'));
+            }
+            this._netDown.text = `↓ ${formatRate(this._net.down)}`;
+            this._netUp.text = `↑ ${formatRate(this._net.up)}`;
+        }
+
+        c.cpu.value.text = `${Math.round(this._cpu)}%`;
+        c.cpu.subtitle.text = freq
+            ? _('%d threads · %s GHz').format(s.ncpu, freq.toFixed(2))
+            : _('%d threads').format(s.ncpu);
+
+        c.memory.value.text = `${Math.round(this._mem.percent)}%`;
+        c.memory.subtitle.text = _('%s of %s').format(formatBytes(this._mem.used), formatBytes(this._mem.total));
+
+        c.network.value.text = `↓ ${formatRate(this._net.down)}`;
+        c.network.subtitle.text = `↑ ${formatRate(this._net.up)}`;
+
+        c.disk.value.text = `${Math.round(this._root.percent)}%`;
+        c.disk.subtitle.text = `R ${formatRate(this._disk.read)} · W ${formatRate(this._disk.write)}`;
+
+        if (this._linesBox.visible) {
+            for (const card of Object.values(c))
+                card.graph.queue_repaint();
+        }
+
+        if (this._procSection.visible) {
+            const top = s.topProcesses(5);
+            this._procRows.forEach((r, i) => {
+                const p = top[i];
+                r.row.opacity = p ? 255 : 0;
+                if (!p)
+                    return;
+                r.name.text = p.name;
+                r.cpu.text = `${p.cpu.toFixed(1)}%`;
+                r.mem.text = formatBytes(p.rss, 0);
+                r.bar.width = Math.max(2, Math.round(Math.min(100, p.cpu) / 100 * 48));
+            });
+        }
+    }
+
+    /* ---------- app launch ---------- */
+
+    launchApp(page = null) {
+        this.menu.close();
+        const home = GLib.get_home_dir();
+        const candidates = [
+            `${home}/.local/bin/tuxmonitor`,
+            '/usr/local/bin/tuxmonitor',
+            '/usr/bin/tuxmonitor',
+            GLib.find_program_in_path('tuxmonitor'),
+        ];
+        const bin = candidates.find(p => p && GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE));
+        if (bin) {
+            Util.spawn(page ? [bin, '--page', page] : [bin]);
+            return;
+        }
+        const appInfo = Gio.DesktopAppInfo.new(`${APP_ID}.desktop`);
+        if (appInfo) {
+            appInfo.launch([], global.create_app_launch_context(0, -1));
+            return;
+        }
+        Main.notify(_('TuxMonitor'), _('The TuxMonitor app is not installed. Run ./install.sh from the project folder.'));
+    }
+
+    destroy() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        this._settings.disconnectObject(this);
+        super.destroy();
+    }
+});
+
+/* ------------------------------------------------------------------ */
+/* Extension entry point                                              */
+/* ------------------------------------------------------------------ */
+
+export default class TuxMonitorExtension extends Extension {
+    enable() {
+        this._settings = this.getSettings();
+        this._settings.connectObject(
+            'changed::panel-position', () => this._recreate(),
+            'changed::panel-index', () => this._recreate(),
+            this);
+        this._create();
+    }
+
+    disable() {
+        this._settings?.disconnectObject(this);
+        this._indicator?.destroy();
+        this._indicator = null;
+        this._settings = null;
+    }
+
+    _create() {
+        this._indicator = new TuxMonitorIndicator(this);
+        const position = this._settings.get_string('panel-position');
+        const index = this._settings.get_int('panel-index');
+        Main.panel.addToStatusArea(this.uuid, this._indicator, index, position);
+    }
+
+    _recreate() {
+        this._indicator?.destroy();
+        this._indicator = null;
+        this._create();
+    }
+}

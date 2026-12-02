@@ -1,0 +1,129 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* TuxMonitor — top bar + dropdown styles */
+
+/* ---------- top bar ---------- */
+.tuxmonitor-panel-box { spacing: 10px; }
+.tuxmonitor-panel-item { spacing: 4px; }
+.tuxmonitor-panel-icon { icon-size: 14px; }
+.tuxmonitor-panel-graph {
+  width: 30px;
+  height: 16px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.07);
+}
+.tuxmonitor-panel-label {
+  font-size: 0.9em;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+.tuxmonitor-w-pct { min-width: 2.3em; }
+.tuxmonitor-w-temp { min-width: 2em; }
+.tuxmonitor-w-net { min-width: 6.4em; font-size: 0.82em; }
+
+/* ---------- dropdown ---------- */
+.tuxmonitor-root-section { spacing: 10px; }
+.tuxmonitor-rings-card {
+  padding: 14px 8px 10px 8px;
+  border-radius: 16px;
+  background-color: rgba(127, 127, 127, 0.10);
+  border: 1px solid rgba(127, 127, 127, 0.12);
+  spacing: 4px;
+}
+.tuxmonitor-ring-tile { padding: 4px 2px; border-radius: 12px; transition-duration: 150ms; }
+.tuxmonitor-ring-tile:hover { background-color: rgba(127, 127, 127, 0.14); }
+.tuxmonitor-ring-tile:focus { box-shadow: inset 0 0 0 2px rgba(139, 123, 255, 0.8); }
+.tuxmonitor-ring { width: 76px; height: 76px; }
+.tuxmonitor-ring-value { font-size: 1.1em; font-weight: 800; font-feature-settings: "tnum"; }
+.tuxmonitor-ring-title { font-size: 0.86em; font-weight: 700; margin-top: 6px; }
+.tuxmonitor-ring-subtitle { font-size: 0.76em; color: rgba(127, 127, 127, 1); font-feature-settings: "tnum"; max-width: 96px; }
+.tuxmonitor-net-strip {
+  padding: 10px 14px;
+  border-radius: 16px;
+  background-color: rgba(127, 127, 127, 0.10);
+  border: 1px solid rgba(127, 127, 127, 0.12);
+  transition-duration: 150ms;
+}
+.tuxmonitor-net-strip:hover { background-color: rgba(127, 127, 127, 0.18); }
+.tuxmonitor-net-title { margin-left: 6px; }
+.tuxmonitor-net-value { font-weight: 700; font-feature-settings: "tnum"; margin-left: 14px; }
+
+.tuxmonitor-menu { min-width: 420px; }
+.tuxmonitor-menu-item { padding: 0; }
+.tuxmonitor-menu-item:hover, .tuxmonitor-menu-item:active { background-color: transparent; }
+.tuxmonitor-root { spacing: 10px; padding: 6px 4px 2px 4px; }
+
+.tuxmonitor-header { padding: 2px 6px 4px 6px; spacing: 8px; }
+.tuxmonitor-host { font-size: 1.15em; font-weight: 800; }
+.tuxmonitor-dim { color: rgba(127, 127, 127, 1); font-size: 0.86em; font-feature-settings: "tnum"; }
+.tuxmonitor-chip {
+  font-weight: 700;
+  font-size: 0.9em;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background-color: rgba(127, 127, 127, 0.16);
+}
+
+.tuxmonitor-row { spacing: 10px; }
+.tuxmonitor-card {
+  padding: 12px 14px 10px 14px;
+  border-radius: 16px;
+  background-color: rgba(127, 127, 127, 0.10);
+  border: 1px solid rgba(127, 127, 127, 0.12);
+  width: 190px;
+  transition-duration: 150ms;
+}
+.tuxmonitor-card:hover { background-color: rgba(127, 127, 127, 0.18); }
+.tuxmonitor-card:focus { border-color: rgba(139, 123, 255, 0.8); }
+.tuxmonitor-card:active { background-color: rgba(127, 127, 127, 0.24); }
+.tuxmonitor-card-header { spacing: 6px; }
+.tuxmonitor-card-icon { icon-size: 14px; }
+.tuxmonitor-card-title { font-size: 0.86em; font-weight: 700; color: rgba(127, 127, 127, 1); }
+.tuxmonitor-card-value {
+  font-size: 1.6em;
+  font-weight: 800;
+  margin-top: 4px;
+  font-feature-settings: "tnum";
+}
+.tuxmonitor-card-graph { height: 42px; margin: 6px 0 4px 0; }
+.tuxmonitor-card-subtitle { font-size: 0.82em; color: rgba(127, 127, 127, 1); font-feature-settings: "tnum"; }
+
+.tuxmonitor-procs {
+  padding: 10px 14px;
+  border-radius: 16px;
+  background-color: rgba(127, 127, 127, 0.10);
+  border: 1px solid rgba(127, 127, 127, 0.12);
+  spacing: 5px;
+}
+.tuxmonitor-procs-header { margin-bottom: 2px; spacing: 6px; }
+.tuxmonitor-section-title { font-weight: 700; font-size: 0.9em; }
+.tuxmonitor-proc-row { spacing: 8px; }
+.tuxmonitor-proc-name { font-size: 0.9em; }
+.tuxmonitor-proc-value { font-size: 0.86em; font-feature-settings: "tnum"; }
+.tuxmonitor-col-cpu { min-width: 3.6em; text-align: right; }
+.tuxmonitor-col-mem { min-width: 4.4em; text-align: right; }
+.tuxmonitor-proc-bar-bg {
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: rgba(127, 127, 127, 0.18);
+}
+.tuxmonitor-proc-bar {
+  height: 4px;
+  border-radius: 2px;
+  background-color: #8b7bff;
+}
+
+.tuxmonitor-footer { spacing: 8px; }
+.tuxmonitor-button {
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-weight: 700;
+  background-color: rgba(127, 127, 127, 0.14);
+  transition-duration: 150ms;
+}
+.tuxmonitor-button:hover { background-color: rgba(127, 127, 127, 0.24); }
+.tuxmonitor-button:focus { box-shadow: inset 0 0 0 2px rgba(139, 123, 255, 0.8); }
+.tuxmonitor-button-primary { background-color: #6d5dfc; color: #ffffff; }
+.tuxmonitor-button-primary:hover { background-color: #7f71ff; }
+.tuxmonitor-button-primary:active { background-color: #5b4be6; }
+.tuxmonitor-icon-button { padding: 8px 10px; }
