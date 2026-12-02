@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to TuxMonitor are listed here.
+
+## Unreleased
+
+The first version: a live system monitor in the GNOME top bar, with a full app one click away.
+
+### Top bar widget
+- Live readouts for CPU, memory, network speed, disk activity and CPU temperature; choose which ones to show, with optional mini graphs.
+- **Left-click** opens a dashboard: usage rings for CPU, memory, disk and temperature (or line graphs), network speed and the five busiest processes. Click a card to open that page in the app.
+- **Right-click** opens the app.
+- Settings for icons, position in the top bar, order and refresh rate.
+
+### App
+- Pages for **Overview**, **Processes**, **CPU**, **Memory**, **Storage**, **Network**, **Sensors** and **System**.
+- Processes: sort, search, show all or only yours, end, kill, stop and continue, and details for each process.
+- Point at any chart for exact values; **Pause** freezes the charts.
+- **Copy system info** on the System page for bug reports.
