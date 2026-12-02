@@ -1,0 +1,436 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+from __future__ import annotations
+
+import datetime
+import getpass
+import os
+import signal
+
+import psutil
+from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango
+
+from . import Page
+from ..util import fmt_bytes, fmt_duration
+
+STATUS = {
+    "running": "Running", "sleeping": "Sleeping", "idle": "Idle", "disk-sleep": "Waiting",
+    "stopped": "Stopped", "tracing-stop": "Traced", "zombie": "Zombie", "dead": "Dead",
+}
+
+
+class ProcItem(GObject.Object):
+    __gtype_name__ = "TuxMonitorProcItem"
+
+    pid = GObject.Property(type=int, default=0)
+    name = GObject.Property(type=str, default="")
+    user = GObject.Property(type=str, default="")
+    cpu = GObject.Property(type=float, default=0.0)
+    mem = GObject.Property(type=float, default=0.0)
+    threads = GObject.Property(type=int, default=0)
+    status = GObject.Property(type=str, default="")
+
+
+class IconResolver:
+    """Maps process names to application icons using installed .desktop files."""
+
+    def __init__(self):
+        self._map: dict[str, Gio.Icon] = {}
+        self._cache: dict[str, Gio.Icon] = {}
+        self._fallback = Gio.ThemedIcon.new("application-x-executable-symbolic")
+        try:
+            for app in Gio.AppInfo.get_all():
+                exe = app.get_executable()
+                icon = app.get_icon()
+                if exe and icon:
+                    self._map.setdefault(os.path.basename(exe).lower(), icon)
+                    if isinstance(app, Gio.DesktopAppInfo):
+                        wm = app.get_startup_wm_class()
+                        if wm:
+                            self._map.setdefault(wm.lower(), icon)
+        except Exception:
+            pass
+
+    def lookup(self, name: str) -> Gio.Icon:
+        key = name.lower()
+        icon = self._cache.get(key)
+        if icon is None:
+            icon = self._map.get(key)
+            if icon is None:
+                # Strip common suffixes such as "-bin", "_wrapper".
+                for sep in ("-", "_", "."):
+                    base = key.split(sep)[0]
+                    if base in self._map:
+                        icon = self._map[base]
+                        break
+            if icon is None:
+                display = Gtk.IconTheme.get_for_display(Gdk_display())
+                icon = Gio.ThemedIcon.new(key) if display.has_icon(key) else self._fallback
+            self._cache[key] = icon
+        return icon
+
+
+def Gdk_display():
+    from gi.repository import Gdk
+    return Gdk.Display.get_default()
+
+
+class ProcessesPage(Page):
+    name = "processes"
+    title = "Processes"
+    icon = "tuxmonitor-processes-symbolic"
+    needs_procs = True
+    scrollable = False
+
+    def __init__(self, sampler, toast):
+        super().__init__(sampler)
+        self.toast = toast
+        self.items: dict[int, ProcItem] = {}
+        self.me = getpass.getuser()
+        self.icons = IconResolver()
+        self._summary = ""
+
+        # ---- toolbar ----
+        bar = Gtk.Box(spacing=12)
+        self.search = Gtk.SearchEntry(placeholder_text="Search by name, PID or user", hexpand=True)
+        self.search.connect("search-changed", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
+        bar.append(self.search)
+
+        self.scope = Adw.ToggleGroup()
+        self.scope.add(Adw.Toggle(label="All", name="all"))
+        self.scope.add(Adw.Toggle(label="Mine", name="mine"))
+        self.scope.set_active_name("all")
+        self.scope.connect("notify::active-name", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
+        bar.append(self.scope)
+        self.content.append(bar)
+
+        # ---- model ----
+        self.store = Gio.ListStore(item_type=ProcItem)
+        self.filter = Gtk.CustomFilter.new(self._filter_func)
+        filtered = Gtk.FilterListModel(model=self.store, filter=self.filter)
+        self.view = Gtk.ColumnView(show_row_separators=False, show_column_separators=False, reorderable=False)
+        self.view.add_css_class("data-table")
+        self.view.add_css_class("proc-table")
+        self.sort_model = Gtk.SortListModel(model=filtered, sorter=self.view.get_sorter())
+        self.selection = Gtk.SingleSelection(model=self.sort_model, autoselect=False, can_unselect=True)
+        self.selection.connect("notify::selected-item", self._on_selection)
+        self.view.set_model(self.selection)
+        self.view.connect("activate", lambda _v, pos: self._show_details())
+
+        name_col = self._name_column()
+        self._column("PID", "pid", str, numeric=True, width=80)
+        self._column("User", "user", str, width=110)
+        cpu_col = self._column("CPU", "cpu", lambda v: f"{v:.1f} %", numeric=True, width=90)
+        self._column("Memory", "mem", lambda v: fmt_bytes(v), numeric=True, width=100)
+        self._column("Threads", "threads", str, numeric=True, width=80)
+        self._column("Status", "status", lambda v: STATUS.get(v, v.title()), width=100)
+        self.view.sort_by_column(cpu_col, Gtk.SortType.DESCENDING)
+        name_col.set_expand(True)
+
+        scroller = Gtk.ScrolledWindow(vexpand=True, child=self.view)
+        frame = Gtk.Frame(child=scroller)
+        frame.add_css_class("proc-frame")
+        self.content.append(frame)
+
+        # ---- action bar ----
+        actions = Gtk.Box(spacing=10)
+        actions.add_css_class("proc-actions")
+        info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+        self.sel_title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        self.sel_title.add_css_class("heading")
+        self.sel_sub = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE)
+        self.sel_sub.add_css_class("dim-label")
+        self.sel_sub.add_css_class("caption")
+        info.append(self.sel_title)
+        info.append(self.sel_sub)
+        actions.append(info)
+
+        self.btn_details = Gtk.Button(icon_name="dialog-information-symbolic", tooltip_text="Details (Enter)")
+        self.btn_details.connect("clicked", lambda *_: self._show_details())
+        self.btn_pause = Gtk.Button(icon_name="media-playback-pause-symbolic", tooltip_text="Stop / continue process")
+        self.btn_pause.connect("clicked", lambda *_: self._toggle_pause())
+        self.btn_kill = Gtk.Button(label="Kill", tooltip_text="Force quit immediately (SIGKILL)")
+        self.btn_kill.connect("clicked", lambda *_: self._confirm(signal.SIGKILL))
+        self.btn_end = Gtk.Button(label="End Process", tooltip_text="Ask the process to quit (Delete)")
+        self.btn_end.add_css_class("destructive-action")
+        self.btn_end.connect("clicked", lambda *_: self._confirm(signal.SIGTERM))
+        for b in (self.btn_details, self.btn_pause, self.btn_kill, self.btn_end):
+            b.set_valign(Gtk.Align.CENTER)
+            actions.append(b)
+        self.content.append(actions)
+        self._on_selection()
+
+        keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
+        keys.add_shortcut(Gtk.Shortcut.new(
+            Gtk.ShortcutTrigger.parse_string("Delete"),
+            Gtk.CallbackAction.new(lambda *_: (self._confirm(signal.SIGTERM), True)[1])))
+        self.view.add_controller(keys)
+
+    # ---------- columns ----------
+
+    def _sorter_for(self, prop: str, numeric: bool):
+        expr = Gtk.PropertyExpression.new(ProcItem.__gtype__, None, prop)
+        if numeric:
+            return Gtk.NumericSorter.new(expr)
+        s = Gtk.StringSorter.new(expr)
+        s.set_ignore_case(True)
+        return s
+
+    def _column(self, title, prop, fmt, numeric=False, width=-1):
+        factory = Gtk.SignalListItemFactory()
+
+        def setup(_f, li):
+            lbl = Gtk.Label(xalign=1 if numeric else 0, ellipsize=Pango.EllipsizeMode.END)
+            if numeric:
+                lbl.add_css_class("numeric")
+            li.set_child(lbl)
+
+        def bind(_f, li):
+            lbl, item = li.get_child(), li.get_item()
+
+            def refresh(*_):
+                lbl.set_label(fmt(item.get_property(prop)))
+            refresh()
+            lbl._item = item
+            lbl._hid = item.connect(f"notify::{prop}", refresh)
+
+        def unbind(_f, li):
+            lbl = li.get_child()
+            if getattr(lbl, "_item", None) is not None:
+                lbl._item.disconnect(lbl._hid)
+                lbl._item = None
+
+        factory.connect("setup", setup)
+        factory.connect("bind", bind)
+        factory.connect("unbind", unbind)
+        col = Gtk.ColumnViewColumn(title=title, factory=factory, resizable=True)
+        col.set_sorter(self._sorter_for(prop, numeric))
+        if width > 0:
+            col.set_fixed_width(width)
+        self.view.append_column(col)
+        return col
+
+    def _name_column(self):
+        factory = Gtk.SignalListItemFactory()
+
+        def setup(_f, li):
+            box = Gtk.Box(spacing=10)
+            img = Gtk.Image(pixel_size=18)
+            lbl = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+            box.append(img)
+            box.append(lbl)
+            li.set_child(box)
+
+        def bind(_f, li):
+            box, item = li.get_child(), li.get_item()
+            img, lbl = box.get_first_child(), box.get_last_child()
+            lbl.set_label(item.props.name)
+            img.set_from_gicon(self.icons.lookup(item.props.name))
+
+        factory.connect("setup", setup)
+        factory.connect("bind", bind)
+        col = Gtk.ColumnViewColumn(title="Name", factory=factory, resizable=True)
+        col.set_sorter(self._sorter_for("name", False))
+        self.view.append_column(col)
+        return col
+
+    # ---------- filtering & selection ----------
+
+    def _filter_func(self, item) -> bool:
+        if self.scope.get_active_name() == "mine" and item.props.user != self.me:
+            return False
+        q = self.search.get_text().strip().lower()
+        if not q:
+            return True
+        return q in item.props.name.lower() or q in str(item.props.pid) or q in item.props.user.lower()
+
+    def _selected(self) -> ProcItem | None:
+        return self.selection.get_selected_item()
+
+    def _on_selection(self, *_):
+        item = self._selected()
+        has = item is not None
+        for b in (self.btn_details, self.btn_pause, self.btn_kill, self.btn_end):
+            b.set_sensitive(has)
+        if not has:
+            self.sel_title.set_label("No process selected")
+            self.sel_sub.set_label("Select a process to manage it · double-click for details")
+            return
+        self.sel_title.set_label(f"{item.props.name}  ·  PID {item.props.pid}")
+        try:
+            cmd = " ".join(psutil.Process(item.props.pid).cmdline()) or item.props.name
+        except (psutil.Error, OSError):
+            cmd = item.props.name
+        self.sel_sub.set_label(cmd)
+        stopped = item.props.status == "stopped"
+        self.btn_pause.set_icon_name("media-playback-start-symbolic" if stopped else "media-playback-pause-symbolic")
+
+    def subtitle(self) -> str:
+        return self._summary
+
+    # ---------- updates ----------
+
+    def update(self, s):
+        if s.procs is None:
+            return
+        seen = set()
+        new = []
+        for p in s.procs:
+            pid = p["pid"]
+            seen.add(pid)
+            item = self.items.get(pid)
+            if item is None:
+                item = ProcItem(pid=pid, name=p["name"], user=p["user"], cpu=p["cpu"],
+                                mem=float(p["mem"]), threads=p["threads"], status=p["status"])
+                self.items[pid] = item
+                new.append(item)
+                continue
+            if abs(item.props.cpu - p["cpu"]) >= 0.05:
+                item.props.cpu = p["cpu"]
+            if item.props.mem != p["mem"]:
+                item.props.mem = float(p["mem"])
+            if item.props.threads != p["threads"]:
+                item.props.threads = p["threads"]
+            if item.props.status != p["status"]:
+                item.props.status = p["status"]
+
+        gone = self.items.keys() - seen
+        if gone:
+            for i in range(self.store.get_n_items() - 1, -1, -1):
+                if self.store.get_item(i).props.pid in gone:
+                    self.store.remove(i)
+            for pid in gone:
+                del self.items[pid]
+        if new:
+            self.store.splice(self.store.get_n_items(), 0, new)
+
+        sorter = self.sort_model.get_sorter()
+        if sorter is not None:
+            sorter.changed(Gtk.SorterChange.DIFFERENT)
+        self._summary = f"{s.nprocs} processes · {s.nthreads:,} threads"
+
+    # ---------- actions ----------
+
+    def _toggle_pause(self):
+        item = self._selected()
+        if item:
+            sig = signal.SIGCONT if item.props.status == "stopped" else signal.SIGSTOP
+            self._send(item, sig)
+
+    def _confirm(self, sig):
+        item = self._selected()
+        if item is None:
+            return
+        force = sig == signal.SIGKILL
+        dialog = Adw.AlertDialog(
+            heading=f"{'Kill' if force else 'End'} “{item.props.name}”?",
+            body=("The process will be stopped immediately. Unsaved data will be lost."
+                  if force else
+                  "The process will be asked to quit. Unsaved data may be lost."),
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("ok", "Kill Process" if force else "End Process")
+        dialog.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+        dialog.connect("response", lambda _d, r: r == "ok" and self._send(item, sig))
+        dialog.present(self.get_root())
+
+    def _send(self, item, sig):
+        pid, name = item.props.pid, item.props.name
+        try:
+            os.kill(pid, sig)
+            verb = {signal.SIGTERM: "Ended", signal.SIGKILL: "Killed",
+                    signal.SIGSTOP: "Stopped", signal.SIGCONT: "Resumed"}[sig]
+            self.toast(f"{verb} {name} ({pid})")
+            self.sampler.request_now()
+        except ProcessLookupError:
+            self.toast(f"{name} has already exited")
+        except PermissionError:
+            self._offer_admin(pid, name, sig)
+
+    def _offer_admin(self, pid, name, sig):
+        dialog = Adw.AlertDialog(
+            heading="Permission Required",
+            body=f"“{name}” belongs to another user. Retry with administrator rights?",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("admin", "Authenticate…")
+        dialog.set_response_appearance("admin", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_close_response("cancel")
+
+        def on_response(_d, response):
+            if response != "admin":
+                return
+            try:
+                Gio.Subprocess.new(["pkexec", "kill", f"-{int(sig)}", str(pid)], Gio.SubprocessFlags.NONE)
+            except GLib.Error as e:
+                self.toast(f"Could not run pkexec: {e.message}")
+
+        dialog.connect("response", on_response)
+        dialog.present(self.get_root())
+
+    def _show_details(self):
+        item = self._selected()
+        if item is None:
+            return
+        try:
+            proc = psutil.Process(item.props.pid)
+            with proc.oneshot():
+                rows = self._details(proc)
+        except psutil.NoSuchProcess:
+            self.toast(f"{item.props.name} has exited")
+            return
+        dialog = Adw.Dialog(title=item.props.name, content_width=520, content_height=620)
+        page = Adw.PreferencesPage()
+        for group_title, entries in rows:
+            group = Adw.PreferencesGroup(title=group_title)
+            for title, value in entries:
+                row = Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(str(value) or "–"))
+                row.add_css_class("property")
+                row.set_subtitle_selectable(True)
+                group.add(row)
+            page.add(group)
+        tv = Adw.ToolbarView(content=page)
+        tv.add_top_bar(Adw.HeaderBar())
+        dialog.set_child(tv)
+        dialog.present(self.get_root())
+
+    @staticmethod
+    def _safe(fn, default="–"):
+        try:
+            v = fn()
+            return default if v in (None, "") else v
+        except (psutil.Error, OSError):
+            return "Access denied"
+
+    def _details(self, p):
+        safe = self._safe
+        started = safe(lambda: datetime.datetime.fromtimestamp(p.create_time()).strftime("%Y-%m-%d %H:%M:%S"))
+        running = safe(lambda: fmt_duration(datetime.datetime.now().timestamp() - p.create_time()))
+        mem = safe(p.memory_full_info, None) if hasattr(p, "memory_full_info") else None
+        mi = safe(p.memory_info, None)
+        parent = safe(lambda: f"{p.parent().name()} ({p.ppid()})" if p.parent() else str(p.ppid()))
+        return [
+            ("Process", [
+                ("PID", p.pid),
+                ("Parent", parent),
+                ("User", safe(p.username)),
+                ("Status", STATUS.get(safe(p.status), safe(p.status))),
+                ("Started", f"{started}  ({running} ago)"),
+                ("Nice", safe(p.nice)),
+                ("Threads", safe(p.num_threads)),
+            ]),
+            ("Command", [
+                ("Executable", safe(p.exe)),
+                ("Command line", safe(lambda: " ".join(p.cmdline()))),
+                ("Working directory", safe(p.cwd)),
+            ]),
+            ("Resources", [
+                ("Resident memory", fmt_bytes(mi.rss) if hasattr(mi, "rss") else mi),
+                ("Virtual memory", fmt_bytes(mi.vms) if hasattr(mi, "vms") else "–"),
+                ("Unique memory (USS)", fmt_bytes(mem.uss) if hasattr(mem, "uss") else "Access denied"),
+                ("Open files", safe(lambda: len(p.open_files()))),
+                ("Network connections", safe(lambda: len(p.net_connections()))),
+                ("CPU time", safe(lambda: fmt_duration(sum(p.cpu_times()[:2])))),
+            ]),
+        ]

@@ -1,0 +1,317 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Background sampler.
+
+All psutil calls happen on a worker thread. Each sample is handed to the GTK
+main loop, where histories are updated and the ``updated`` signal fires.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any
+
+import psutil
+from gi.repository import GLib, GObject
+
+VIRTUAL_IFACE = re.compile(r"^(lo|veth|docker|br-|virbr|vnet|tun|tap|wg|zt|tailscale|vmnet|vboxnet|cni|flannel|kube)")
+PHYSICAL_DISK = re.compile(r"^(sd[a-z]+|nvme\d+n\d+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|mmcblk\d+)$")
+SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "efivarfs", "fuse.snapfuse", "fuse.portal"}
+CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "soc_thermal", "thinkpad", "acpitz")
+
+HISTORY_SIZE = 120
+
+
+def is_virtual_iface(name: str) -> bool:
+    return bool(VIRTUAL_IFACE.match(name))
+
+
+class History(deque):
+    def __init__(self, size: int = HISTORY_SIZE):
+        super().__init__(maxlen=size)
+
+    @property
+    def last(self) -> float:
+        return self[-1] if self else 0.0
+
+
+@dataclass
+class Snapshot:
+    time: float = 0.0
+    cpu: float = 0.0
+    cpu_user: float = 0.0
+    cpu_system: float = 0.0
+    cpu_iowait: float = 0.0
+    percpu: list[float] = field(default_factory=list)
+    freq: Any = None
+    percpu_freq: list[Any] = field(default_factory=list)
+    load: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    ctx_rate: float = 0.0
+    intr_rate: float = 0.0
+    mem: Any = None
+    swap: Any = None
+    net_down: float = 0.0
+    net_up: float = 0.0
+    net_total_down: int = 0
+    net_total_up: int = 0
+    ifaces: dict[str, dict] = field(default_factory=dict)
+    disk_read: float = 0.0
+    disk_write: float = 0.0
+    disks: dict[str, dict] = field(default_factory=dict)
+    partitions: list[dict] = field(default_factory=list)
+    temps: dict[str, list] = field(default_factory=dict)
+    cpu_temp: float | None = None
+    fans: dict[str, list] = field(default_factory=dict)
+    battery: Any = None
+    procs: list[dict] | None = None
+    nprocs: int = 0
+    nthreads: int = 0
+    uptime: float = 0.0
+
+
+class Sampler(GObject.Object):
+    __gtype_name__ = "TuxMonitorSampler"
+    __gsignals__ = {"updated": (GObject.SignalFlags.RUN_FIRST, None, (object,))}
+
+    def __init__(self, interval: float = 1.0):
+        super().__init__()
+        self.interval = interval
+        self.paused = False
+        self.want_procs = False
+        self.ncpu = psutil.cpu_count() or 1
+        self.hist: dict[str, History] = {}
+        self.latest: Snapshot | None = None
+        self.boot_time = psutil.boot_time()
+        self.session_start = (0, 0)
+
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._prev: dict[str, Any] = {}
+        self._tick = 0
+        self._cache: dict[str, Any] = {}
+
+    # ---------- lifecycle ----------
+
+    def start(self) -> None:
+        if self._thread:
+            return
+        psutil.cpu_percent(percpu=True)
+        psutil.cpu_times_percent()
+        self._thread = threading.Thread(target=self._run, name="tuxmonitor-sampler", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._wake.set()
+
+    def set_interval(self, seconds: float) -> None:
+        self.interval = seconds
+        self._wake.set()
+
+    def request_now(self) -> None:
+        self._wake.set()
+
+    def history(self, key: str) -> History:
+        h = self.hist.get(key)
+        if h is None:
+            h = self.hist[key] = History()
+        return h
+
+    # ---------- worker ----------
+
+    def _run(self) -> None:
+        # Short first wait so cpu_percent has a baseline.
+        self._stop.wait(0.3)
+        while not self._stop.is_set():
+            started = time.monotonic()
+            try:
+                snap = self._sample()
+                GLib.idle_add(self._deliver, snap)
+            except Exception as exc:  # never let the thread die
+                print(f"tuxmonitor: sampling error: {exc}")
+            remaining = max(0.05, self.interval - (time.monotonic() - started))
+            self._wake.wait(remaining)
+            self._wake.clear()
+
+    def _deliver(self, snap: Snapshot) -> bool:
+        if self.paused:
+            return False
+        self.latest = snap
+        h = self.history
+        h("cpu").append(snap.cpu)
+        h("cpu_system").append(snap.cpu_system)
+        for i, v in enumerate(snap.percpu):
+            h(f"core{i}").append(v)
+        if snap.mem:
+            h("memory").append(snap.mem.percent)
+        if snap.swap:
+            h("swap").append(snap.swap.percent)
+        h("down").append(snap.net_down)
+        h("up").append(snap.net_up)
+        h("read").append(snap.disk_read)
+        h("write").append(snap.disk_write)
+        if snap.cpu_temp is not None:
+            h("temp").append(snap.cpu_temp)
+        for name, d in snap.ifaces.items():
+            h(f"if_down:{name}").append(d["down"])
+            h(f"if_up:{name}").append(d["up"])
+        self.emit("updated", snap)
+        return False
+
+    def _rate(self, key: str, value: float, now: float) -> float:
+        prev = self._prev.get(key)
+        self._prev[key] = (value, now)
+        if not prev:
+            return 0.0
+        dv, dt = value - prev[0], now - prev[1]
+        return max(0.0, dv / dt) if dt > 0 else 0.0
+
+    def _every(self, key: str, seconds: float, fn):
+        now = time.monotonic()
+        entry = self._cache.get(key)
+        if entry is None or now - entry[0] >= seconds:
+            try:
+                value = fn()
+            except Exception:
+                value = entry[1] if entry else None
+            self._cache[key] = (now, value)
+            return value
+        return entry[1]
+
+    def _sample(self) -> Snapshot:
+        now = time.monotonic()
+        self._tick += 1
+        s = Snapshot(time=now)
+
+        # CPU
+        s.percpu = psutil.cpu_percent(percpu=True)
+        s.cpu = sum(s.percpu) / max(1, len(s.percpu))
+        t = psutil.cpu_times_percent()
+        s.cpu_user = getattr(t, "user", 0.0) + getattr(t, "nice", 0.0)
+        s.cpu_system = getattr(t, "system", 0.0) + getattr(t, "irq", 0.0) + getattr(t, "softirq", 0.0)
+        s.cpu_iowait = getattr(t, "iowait", 0.0)
+        try:
+            s.freq = psutil.cpu_freq()
+            s.percpu_freq = psutil.cpu_freq(percpu=True) or []
+        except Exception:
+            pass
+        try:
+            s.load = os.getloadavg()
+        except OSError:
+            pass
+        st = psutil.cpu_stats()
+        s.ctx_rate = self._rate("ctx", st.ctx_switches, now)
+        s.intr_rate = self._rate("intr", st.interrupts, now)
+
+        # Memory
+        s.mem = psutil.virtual_memory()
+        s.swap = psutil.swap_memory()
+
+        # Network
+        stats = self._every("if_stats", 5, psutil.net_if_stats) or {}
+        addrs = self._every("if_addrs", 5, psutil.net_if_addrs) or {}
+        for name, c in psutil.net_io_counters(pernic=True).items():
+            down = self._rate(f"rx:{name}", c.bytes_recv, now)
+            up = self._rate(f"tx:{name}", c.bytes_sent, now)
+            st_if = stats.get(name)
+            s.ifaces[name] = {
+                "down": down, "up": up,
+                "recv": c.bytes_recv, "sent": c.bytes_sent,
+                "virtual": is_virtual_iface(name),
+                "isup": bool(st_if and st_if.isup),
+                "speed": st_if.speed if st_if else 0,
+                "mtu": st_if.mtu if st_if else 0,
+                "addrs": [(a.family.name if hasattr(a.family, "name") else str(a.family), a.address)
+                          for a in addrs.get(name, [])],
+            }
+            if not s.ifaces[name]["virtual"]:
+                s.net_down += down
+                s.net_up += up
+                s.net_total_down += c.bytes_recv
+                s.net_total_up += c.bytes_sent
+        if self.session_start == (0, 0):
+            self.session_start = (s.net_total_down, s.net_total_up)
+
+        # Disk I/O
+        try:
+            for name, c in (psutil.disk_io_counters(perdisk=True) or {}).items():
+                if not PHYSICAL_DISK.match(name):
+                    continue
+                r = self._rate(f"dr:{name}", c.read_bytes, now)
+                w = self._rate(f"dw:{name}", c.write_bytes, now)
+                s.disks[name] = {"read": r, "write": w,
+                                 "read_total": c.read_bytes, "write_total": c.write_bytes}
+                s.disk_read += r
+                s.disk_write += w
+        except Exception:
+            pass
+
+        s.partitions = self._every("partitions", 5, self._partitions) or []
+        s.temps = self._every("temps", 2, lambda: psutil.sensors_temperatures()) or {}
+        s.cpu_temp = self._cpu_temp(s.temps)
+        s.fans = self._every("fans", 3, lambda: psutil.sensors_fans()) or {}
+        s.battery = self._every("battery", 5, psutil.sensors_battery)
+        s.uptime = time.time() - self.boot_time
+
+        if self.want_procs:
+            s.procs = self._processes()
+            s.nprocs = len(s.procs)
+            s.nthreads = sum(p["threads"] or 0 for p in s.procs)
+        else:
+            s.nprocs = self._every("npids", 3, lambda: len(psutil.pids())) or 0
+        return s
+
+    @staticmethod
+    def _partitions() -> list[dict]:
+        out, seen = [], set()
+        for p in psutil.disk_partitions(all=False):
+            if (p.fstype in SKIP_FS or p.device.startswith("/dev/loop")
+                    or p.mountpoint.startswith(("/snap", "/var/snap", "/run/"))
+                    or p.device in seen):
+                continue
+            seen.add(p.device)
+            try:
+                u = psutil.disk_usage(p.mountpoint)
+            except (PermissionError, OSError):
+                continue
+            out.append({"device": p.device, "mount": p.mountpoint, "fstype": p.fstype,
+                        "total": u.total, "used": u.used, "free": u.free, "percent": u.percent})
+        out.sort(key=lambda d: (d["mount"] != "/", d["mount"]))
+        return out
+
+    @staticmethod
+    def _cpu_temp(temps: dict) -> float | None:
+        for chip in CPU_CHIPS:
+            entries = temps.get(chip)
+            if not entries:
+                continue
+            for e in entries:
+                if e.label.startswith(("Package", "Tctl", "Tdie")):
+                    return e.current
+            return entries[0].current
+        for entries in temps.values():
+            if entries:
+                return entries[0].current
+        return None
+
+    def _processes(self) -> list[dict]:
+        procs = []
+        attrs = ["pid", "name", "username", "cpu_percent", "memory_info", "num_threads", "status"]
+        for p in psutil.process_iter(attrs, ad_value=None):
+            i = p.info
+            mi = i.get("memory_info")
+            procs.append({
+                "pid": i["pid"],
+                "name": i.get("name") or "?",
+                "user": i.get("username") or "",
+                "cpu": (i.get("cpu_percent") or 0.0) / self.ncpu,
+                "mem": mi.rss if mi else 0,
+                "threads": i.get("num_threads") or 0,
+                "status": i.get("status") or "",
+            })
+        return procs

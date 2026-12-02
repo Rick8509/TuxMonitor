@@ -1,0 +1,17 @@
+[Desktop Entry]
+Name=TuxMonitor
+GenericName=System Monitor
+Comment=Monitor CPU, memory, disks, network, sensors and processes in real time
+Exec=tuxmonitor
+Icon=io.github.Rick8509.TuxMonitor
+Terminal=false
+Type=Application
+Categories=System;Monitor;GTK;GNOME;
+Keywords=system;monitor;cpu;memory;ram;process;task;manager;network;disk;temperature;sensors;
+StartupNotify=true
+StartupWMClass=io.github.Rick8509.TuxMonitor
+Actions=processes;
+
+[Desktop Action processes]
+Name=Processes
+Exec=tuxmonitor --page processes

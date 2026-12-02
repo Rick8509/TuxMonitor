@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Formatting helpers and the shared colour palette."""
+
+from __future__ import annotations
+
+COLORS = {
+    "cpu": "#8b7bff",
+    "system": "#f472b6",
+    "memory": "#2ec4b6",
+    "swap": "#a78bfa",
+    "cache": "#60a5fa",
+    "down": "#4cc9f0",
+    "up": "#f472b6",
+    "read": "#fbbf24",
+    "write": "#f97316",
+    "temp": "#fb7185",
+    "good": "#34d399",
+    "warn": "#fb923c",
+    "bad": "#f43f5e",
+}
+
+
+def hex_to_rgb(color: str) -> tuple[float, float, float]:
+    c = color.lstrip("#")
+    return tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))  # type: ignore[return-value]
+
+
+def fmt_bytes(n: float, decimals: int = 1) -> str:
+    units = ["B", "kB", "MB", "GB", "TB", "PB"]
+    v = float(n)
+    i = 0
+    while abs(v) >= 1000 and i < len(units) - 1:
+        v /= 1000
+        i += 1
+    if i == 0:
+        return f"{int(v)} B"
+    return f"{v:.0f} {units[i]}" if v >= 100 else f"{v:.{decimals}f} {units[i]}"
+
+
+def fmt_rate(n: float) -> str:
+    return f"{fmt_bytes(n)}/s"
+
+
+def fmt_pct(v: float, decimals: int = 0) -> str:
+    return f"{v:.{decimals}f}%"
+
+
+def fmt_duration(seconds: float) -> str:
+    s = int(seconds)
+    d, s = divmod(s, 86400)
+    h, s = divmod(s, 3600)
+    m, s = divmod(s, 60)
+    if d:
+        return f"{d}d {h}h {m}m"
+    if h:
+        return f"{h}h {m}m"
+    if m:
+        return f"{m}m {s}s"
+    return f"{s}s"
+
+
+def fmt_freq(mhz: float | None) -> str:
+    if not mhz:
+        return "–"
+    return f"{mhz / 1000:.2f} GHz" if mhz >= 1000 else f"{mhz:.0f} MHz"
+
+
+def temp_color(t: float | None) -> str:
+    if t is None:
+        return COLORS["good"]
+    if t >= 85:
+        return COLORS["bad"]
+    if t >= 70:
+        return COLORS["warn"]
+    return COLORS["good"]
+
+
+def usage_color(pct: float) -> str:
+    if pct >= 90:
+        return COLORS["bad"]
+    if pct >= 75:
+        return COLORS["warn"]
+    return COLORS["cpu"]

@@ -1,0 +1,243 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+from __future__ import annotations
+
+from gi.repository import Adw, Gio, GLib, Gtk
+
+from . import APP_ID, APP_NAME
+from .pages.cpu import CpuPage
+from .pages.memory import MemoryPage
+from .pages.network import NetworkPage
+from .pages.overview import OverviewPage
+from .pages.processes import ProcessesPage
+from .pages.sensors import SensorsPage
+from .pages.storage import StoragePage
+from .pages.system import SystemPage
+from .util import fmt_rate
+from .widgets import Chart
+
+PAGE_ORDER = ["overview", "processes", "cpu", "memory", "storage", "network", "sensors", "system"]
+
+
+class TuxMonitorWindow(Adw.ApplicationWindow):
+    def __init__(self, app, sampler, config):
+        super().__init__(application=app, title=APP_NAME)
+        self.sampler = sampler
+        self.config = config
+        self.set_default_size(config.get("width", 1180), config.get("height", 800))
+        self.set_size_request(360, 480)
+        if config.get("maximized"):
+            self.maximize()
+
+        self.toasts = Adw.ToastOverlay()
+        self.split = Adw.NavigationSplitView(min_sidebar_width=210, max_sidebar_width=250, sidebar_width_fraction=0.22)
+        self.toasts.set_child(self.split)
+        self.set_content(self.toasts)
+
+        # ---- pages ----
+        self.pages = {
+            "overview": OverviewPage(sampler, self.show_page),
+            "processes": ProcessesPage(sampler, self.toast),
+            "cpu": CpuPage(sampler),
+            "memory": MemoryPage(sampler),
+            "storage": StoragePage(sampler),
+            "network": NetworkPage(sampler),
+            "sensors": SensorsPage(sampler),
+            "system": SystemPage(sampler, self.toast),
+        }
+
+        # ---- sidebar ----
+        self.sidebar_list = Gtk.ListBox()
+        self.sidebar_list.add_css_class("navigation-sidebar")
+        self.sidebar_values: dict[str, Gtk.Label] = {}
+        self._rows: dict[str, Gtk.ListBoxRow] = {}
+        for i, key in enumerate(PAGE_ORDER):
+            page = self.pages[key]
+            box = Gtk.Box(spacing=12)
+            img = Gtk.Image.new_from_icon_name(page.icon)
+            label = Gtk.Label(label=page.title, xalign=0, hexpand=True)
+            value = Gtk.Label(xalign=1)
+            value.add_css_class("sidebar-value")
+            box.append(img)
+            box.append(label)
+            box.append(value)
+            row = Gtk.ListBoxRow(child=box)
+            row.page_name = key
+            row.set_tooltip_text(f"{page.title}  (Ctrl+{i + 1})")
+            self.sidebar_list.append(row)
+            self.sidebar_values[key] = value
+            self._rows[key] = row
+        self.sidebar_list.connect("row-selected", self._on_row_selected)
+        self.sidebar_list.connect("row-activated", lambda *_: self.split.set_show_content(True))
+
+        brand = Gtk.Box(spacing=8)
+        logo = Gtk.Image.new_from_icon_name(APP_ID)
+        logo.set_pixel_size(22)
+        brand_label = Gtk.Label(label=APP_NAME)
+        brand_label.add_css_class("heading")
+        brand.append(logo)
+        brand.append(brand_label)
+        sidebar_header = Adw.HeaderBar(title_widget=brand)
+
+        sidebar_view = Adw.ToolbarView()
+        sidebar_view.add_top_bar(sidebar_header)
+        sidebar_view.set_content(Gtk.ScrolledWindow(child=self.sidebar_list, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        self.live_label = Gtk.Label(xalign=0)
+        self.live_label.add_css_class("live-footer")
+        sidebar_view.add_bottom_bar(self.live_label)
+        self.split.set_sidebar(Adw.NavigationPage(title=APP_NAME, child=sidebar_view))
+
+        # ---- content ----
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=150)
+        for key in PAGE_ORDER:
+            self.stack.add_named(self.pages[key], key)
+
+        self.window_title = Adw.WindowTitle()
+        header = Adw.HeaderBar(title_widget=self.window_title)
+
+        self.pause_btn = Gtk.ToggleButton(icon_name="media-playback-pause-symbolic",
+                                          tooltip_text="Pause live updates (Ctrl+P)")
+        self.pause_btn.connect("toggled", self._on_pause)
+        header.pack_start(self.pause_btn)
+
+        menu = Gio.Menu()
+        rate = Gio.Menu()
+        for label, value in (("0.5 seconds", "0.5"), ("1 second", "1.0"), ("2 seconds", "2.0"), ("5 seconds", "5.0")):
+            rate.append(label, f"app.interval::{value}")
+        menu.append_submenu("Refresh Rate", rate)
+        section = Gio.Menu()
+        section.append("Keyboard Shortcuts", "win.shortcuts")
+        section.append(f"About {APP_NAME}", "app.about")
+        section.append("Quit", "app.quit")
+        menu.append_section(None, section)
+        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True,
+                                       tooltip_text="Main menu"))
+
+        content_view = Adw.ToolbarView()
+        content_view.add_top_bar(header)
+        content_view.set_content(self.stack)
+        self.content_page = Adw.NavigationPage(title="Overview", child=content_view)
+        self.split.set_content(self.content_page)
+
+        bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 760sp"))
+        bp.add_setter(self.split, "collapsed", True)
+        self.add_breakpoint(bp)
+
+        self._install_actions()
+        self.connect("close-request", self._on_close)
+        sampler.connect("updated", self._on_update)
+        self.show_page(config.get("page", "overview"))
+
+    # ---------- actions ----------
+
+    def _install_actions(self):
+        page_action = Gio.SimpleAction.new("page", GLib.VariantType.new("s"))
+        page_action.connect("activate", lambda _a, v: self.show_page(v.get_string()))
+        self.add_action(page_action)
+        app = self.get_application()
+        for i, key in enumerate(PAGE_ORDER):
+            app.set_accels_for_action(f"win.page::{key}", [f"<Ctrl>{i + 1}"])
+
+        search = Gio.SimpleAction.new("search", None)
+        search.connect("activate", self._on_search)
+        self.add_action(search)
+        app.set_accels_for_action("win.search", ["<Ctrl>f"])
+
+        pause = Gio.SimpleAction.new("pause", None)
+        pause.connect("activate", lambda *_: self.pause_btn.set_active(not self.pause_btn.get_active()))
+        self.add_action(pause)
+        app.set_accels_for_action("win.pause", ["<Ctrl>p"])
+
+        shortcuts = Gio.SimpleAction.new("shortcuts", None)
+        shortcuts.connect("activate", lambda *_: self._shortcuts_dialog().present(self))
+        self.add_action(shortcuts)
+        app.set_accels_for_action("win.shortcuts", ["<Ctrl>question"])
+
+    def _shortcuts_dialog(self):
+        dialog = Adw.ShortcutsDialog()
+        nav = Adw.ShortcutsSection(title="Navigation")
+        for i, key in enumerate(PAGE_ORDER):
+            nav.add(Adw.ShortcutsItem.new(self.pages[key].title, f"<Ctrl>{i + 1}"))
+        general = Adw.ShortcutsSection(title="General")
+        for title, accel in (("Search processes", "<Ctrl>f"), ("Pause / resume updates", "<Ctrl>p"),
+                             ("End selected process", "Delete"), ("Process details", "Return"),
+                             ("Keyboard shortcuts", "<Ctrl>question"), ("Quit", "<Ctrl>q")):
+            general.add(Adw.ShortcutsItem.new(title, accel))
+        dialog.add(nav)
+        dialog.add(general)
+        return dialog
+
+    def _on_search(self, *_):
+        self.show_page("processes")
+        self.pages["processes"].search.grab_focus()
+
+    def _on_pause(self, btn):
+        paused = btn.get_active()
+        self.sampler.paused = paused
+        btn.set_icon_name("media-playback-start-symbolic" if paused else "media-playback-pause-symbolic")
+        self._update_title()
+        if paused:
+            self.toast("Live updates paused — hover the charts to inspect them")
+
+    def toast(self, text: str):
+        self.toasts.add_toast(Adw.Toast(title=text, timeout=3))
+
+    # ---------- navigation ----------
+
+    def show_page(self, name: str | None):
+        if name not in self.pages:
+            name = "overview"
+        row = self._rows[name]
+        if self.sidebar_list.get_selected_row() is not row:
+            self.sidebar_list.select_row(row)
+        else:
+            self._activate(name)
+        self.split.set_show_content(True)
+
+    def _on_row_selected(self, _lb, row):
+        if row is not None:
+            self._activate(row.page_name)
+
+    def _activate(self, name: str):
+        page = self.pages[name]
+        self.stack.set_visible_child_name(name)
+        self.content_page.set_title(page.title)
+        self.config["page"] = name
+        self.sampler.want_procs = page.needs_procs
+        if page.needs_procs and self.sampler.latest and self.sampler.latest.procs is None:
+            self.sampler.request_now()
+        if self.sampler.latest:
+            page.update(self.sampler.latest)
+        self._update_title()
+
+    def _update_title(self):
+        page = self.pages[self.stack.get_visible_child_name()]
+        self.window_title.set_title(page.title)
+        sub = "Paused" if self.sampler.paused else page.subtitle()
+        self.window_title.set_subtitle(sub)
+
+    # ---------- updates ----------
+
+    def _on_update(self, _sampler, snap):
+        Chart.interval = self.sampler.interval
+        v = self.sidebar_values
+        v["processes"].set_label(str(snap.nprocs))
+        v["cpu"].set_label(f"{snap.cpu:.0f}%")
+        v["memory"].set_label(f"{snap.mem.percent:.0f}%")
+        root = next((p for p in snap.partitions if p["mount"] == "/"), None)
+        v["storage"].set_label(f"{root['percent']:.0f}%" if root else "")
+        v["network"].set_label(f"↓{fmt_rate(snap.net_down).replace(' ', '')}" if snap.net_down >= 1000 else "")
+        v["sensors"].set_label(f"{snap.cpu_temp:.0f}°" if snap.cpu_temp is not None else "")
+        self.live_label.set_label(f"● Live · every {self.sampler.interval:g}s")
+
+        if not self.get_visible():
+            return
+        page = self.pages[self.stack.get_visible_child_name()]
+        page.update(snap)
+        self._update_title()
+
+    def _on_close(self, *_):
+        if not self.is_maximized():
+            w, h = self.get_default_size()
+            self.config["width"], self.config["height"] = w, h
+        self.config["maximized"] = self.is_maximized()
+        return False

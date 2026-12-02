@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+from . import APP_ID, APP_NAME, __version__  # noqa: E402
+from .sampler import Sampler  # noqa: E402
+
+PKG_DIR = Path(__file__).resolve().parent
+CONFIG_DIR = Path(GLib.get_user_config_dir()) / "tuxmonitor"
+CONFIG_FILE = CONFIG_DIR / "settings.json"
+REPO_URL = "https://github.com/Rick8509/TuxMonitor"
+
+
+def load_config() -> dict:
+    try:
+        return json.loads(CONFIG_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_config(cfg: dict) -> None:
+    try:
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        CONFIG_FILE.write_text(json.dumps(cfg, indent=2))
+    except OSError as e:
+        print(f"tuxmonitor: could not save settings: {e}", file=sys.stderr)
+
+
+class TuxMonitorApplication(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        GLib.set_application_name(APP_NAME)
+        self.config = load_config()
+        self.sampler: Sampler | None = None
+        self.window = None
+        self.add_main_option("page", ord("p"), GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
+                             "Open a page: overview, processes, cpu, memory, storage, network, sensors, system",
+                             "PAGE")
+        self.add_main_option("version", ord("v"), GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
+                             "Show version and exit", None)
+
+    # ---------- startup ----------
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        display = Gdk.Display.get_default()
+        theme = Gtk.IconTheme.get_for_display(display)
+        theme.add_search_path(str(PKG_DIR / "icons"))
+        # Running from a source checkout: pick up the app icon from data/.
+        dev_icons = PKG_DIR.parent.parent / "data" / "icons"
+        if dev_icons.is_dir():
+            theme.add_search_path(str(dev_icons))
+        Gtk.Window.set_default_icon_name(APP_ID)
+
+        css = Gtk.CssProvider()
+        css.load_from_path(str(PKG_DIR / "style.css"))
+        Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        self._action("quit", lambda *_: self.quit(), ["<Ctrl>q"])
+        self._action("about", self._on_about)
+        interval = str(float(self.config.get("interval", 1.0)))
+        act = Gio.SimpleAction.new_stateful("interval", GLib.VariantType.new("s"), GLib.Variant("s", interval))
+        act.connect("activate", self._on_interval)
+        self.add_action(act)
+
+        self.sampler = Sampler(interval=float(interval))
+        self.sampler.start()
+
+    def _action(self, name, callback, accels=None):
+        action = Gio.SimpleAction.new(name, None)
+        action.connect("activate", callback)
+        self.add_action(action)
+        if accels:
+            self.set_accels_for_action(f"app.{name}", accels)
+
+    # ---------- command line ----------
+
+    def do_handle_local_options(self, options):
+        if options.contains("version"):
+            print(f"{APP_NAME} {__version__}")
+            return 0
+        return -1
+
+    def do_command_line(self, command_line):
+        opts = command_line.get_options_dict().end().unpack()
+        self.present_page(opts.get("page"))
+        return 0
+
+    def present_page(self, page: str | None):
+        from .window import TuxMonitorWindow
+
+        if self.window is None:
+            self.window = TuxMonitorWindow(self, self.sampler, self.config)
+        if page:
+            self.window.show_page(page)
+        self.window.present()
+
+    def do_activate(self):
+        self.present_page(None)
+
+    def do_shutdown(self):
+        if self.window is not None:
+            self.window._on_close()
+        if self.sampler:
+            self.sampler.stop()
+        save_config(self.config)
+        Adw.Application.do_shutdown(self)
+
+    # ---------- actions ----------
+
+    def _on_interval(self, action, value):
+        action.set_state(value)
+        seconds = float(value.get_string())
+        self.config["interval"] = seconds
+        self.sampler.set_interval(seconds)
+
+    def _on_about(self, *_):
+        about = Adw.AboutDialog(
+            application_name=APP_NAME,
+            application_icon=APP_ID,
+            version=__version__,
+            developer_name="TuxMonitor contributors",
+            comments="A modern, real-time system monitor for Linux with a GNOME top bar companion.",
+            license_type=Gtk.License.GPL_3_0,
+            website=REPO_URL,
+            issue_url=f"{REPO_URL}/issues",
+        )
+        about.present(self.window)
+
+
+def _set_process_name(name: str) -> None:
+    """Show up as "tuxmonitor" (not "python3") in process lists."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None)
+        libc.prctl(15, name.encode(), 0, 0, 0)  # PR_SET_NAME
+    except Exception:
+        pass
+
+
+def main() -> int:
+    _set_process_name("tuxmonitor")
+    app = TuxMonitorApplication()
+    return app.run(sys.argv)

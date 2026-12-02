@@ -1,0 +1,102 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* TuxMonitor — application styles (on top of libadwaita) */
+
+.page-content {
+  margin: 24px 28px 32px 28px;
+}
+
+/* ---------- cards ---------- */
+.tuxmonitor-card {
+  background-color: var(--card-bg-color);
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: 0 0 0 1px var(--border-color), 0 2px 8px -4px rgba(0, 0, 0, 0.12);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.tuxmonitor-card.clickable:hover {
+  background-image: linear-gradient(alpha(currentColor, 0.035), alpha(currentColor, 0.035));
+  box-shadow: 0 0 0 1px alpha(currentColor, 0.14), 0 6px 18px -8px rgba(0, 0, 0, 0.25);
+}
+.tuxmonitor-card.ring-tile { padding: 22px 12px 16px 12px; }
+.tuxmonitor-card.core-tile { padding: 12px 14px; border-radius: 16px; }
+
+flowbox.tuxmonitor-flow > flowboxchild { padding: 0; background: none; outline: none; }
+
+.card-title { font-weight: 700; }
+.card-value-small { font-weight: 700; font-feature-settings: "tnum"; }
+.card-icon { -gtk-icon-size: 16px; }
+
+.big-value {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  font-feature-settings: "tnum";
+}
+
+.section-title {
+  font-size: 1.15em;
+  font-weight: 800;
+  margin: 6px 4px -6px 4px;
+}
+
+.stat-title { font-size: 0.85em; opacity: 0.6; }
+.stat-value { font-weight: 700; font-feature-settings: "tnum"; }
+
+.ring-title { font-weight: 800; margin-top: 4px; }
+.ring-sub { font-size: 0.85em; opacity: 0.6; font-feature-settings: "tnum"; }
+
+.core-pct { font-weight: 800; }
+.core-pct.warm { color: #fb923c; }
+.core-pct.hot { color: #f43f5e; }
+
+/* ---------- accent colours ---------- */
+.accent-cpu { color: #8b7bff; }
+.accent-memory { color: #2ec4b6; }
+.accent-swap { color: #a78bfa; }
+.accent-down { color: #4cc9f0; }
+.accent-up { color: #f472b6; }
+.accent-read { color: #fbbf24; }
+.accent-temp { color: #fb7185; }
+.accent-good { color: #34d399; }
+
+/* ---------- level bars ---------- */
+levelbar.thin-level > trough { min-height: 6px; padding: 0; border-radius: 99px; }
+levelbar.thin-level > trough > block { min-height: 6px; border-radius: 99px; }
+levelbar.thin-level > trough > block:not(.empty) { background-color: #8b7bff; }
+levelbar.thin-level.level-memory > trough > block:not(.empty) { background-color: #2ec4b6; }
+
+/* ---------- sidebar ---------- */
+.navigation-sidebar > row { padding: 9px 12px; border-radius: 10px; }
+.sidebar-value {
+  font-size: 0.82em;
+  font-weight: 600;
+  opacity: 0.55;
+  font-feature-settings: "tnum";
+}
+.live-footer {
+  margin: 10px 18px 14px 18px;
+  font-size: 0.82em;
+  opacity: 0.55;
+}
+
+/* ---------- processes ---------- */
+.proc-frame {
+  border-radius: 16px;
+  border: none;
+  box-shadow: 0 0 0 1px var(--border-color);
+  background-color: var(--card-bg-color);
+}
+.proc-frame > scrolledwindow { border-radius: 16px; }
+columnview.proc-table { background: transparent; }
+columnview.proc-table > listview > row { padding-top: 2px; padding-bottom: 2px; }
+.proc-actions {
+  padding: 12px 16px;
+  border-radius: 16px;
+  background-color: var(--card-bg-color);
+  box-shadow: 0 0 0 1px var(--border-color);
+}
+
+/* ---------- system ---------- */
+.system-hero { margin: 12px 0 8px 0; }
+
+.chart { min-width: 120px; }
