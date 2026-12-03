@@ -5,7 +5,8 @@ from gi.repository import Adw, Gtk
 
 from . import Page
 from ..util import COLORS, fmt_duration, temp_color
-from ..widgets import Chart, Ring, SegmentBar, Series, card, card_header, flow_append, responsive_flow
+from ..widgets import (Chart, MasonryLayout, Ring, SegmentBar, Series, card, card_header, flow_append,
+                       responsive_flow)
 
 CHIP_NAMES = {
     "coretemp": "CPU (Intel)", "k10temp": "CPU (AMD)", "zenpower": "CPU (AMD)",
@@ -52,12 +53,9 @@ class SensorsPage(Page):
         self.content.append(top)
 
         self.content.append(self.section_title("Temperatures"))
-        # Two-column masonry so cards keep their natural height.
-        self.chips = Gtk.Box(spacing=16, homogeneous=True)
-        self.columns = [Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, valign=Gtk.Align.START)
-                        for _ in range(2)]
-        for col in self.columns:
-            self.chips.append(col)
+        # Two columns where they fit, one on narrow windows; cards keep
+        # their natural height.
+        self.chips = Gtk.Box(layout_manager=MasonryLayout(columns=2, spacing=16))
         self.content.append(self.chips)
         self._rows: dict[tuple[str, int], tuple] = {}
         self._sig = None
@@ -75,11 +73,9 @@ class SensorsPage(Page):
         self.content.append(self.empty)
 
     def _rebuild(self, temps):
-        for col in self.columns:
-            while (child := col.get_first_child()) is not None:
-                col.remove(child)
+        while (child := self.chips.get_first_child()) is not None:
+            self.chips.remove(child)
         self._rows.clear()
-        weights = [0, 0]
         for chip, entries in temps.items():
             hdr, _ = card_header(chip_title(chip), "tuxmonitor-sensors-symbolic", "temp")
             sub = Gtk.Label(label=chip, xalign=0)
@@ -97,9 +93,7 @@ class SensorsPage(Page):
                 row.append(val)
                 box.append(row)
                 self._rows[(chip, i)] = (bar, val)
-            target = 0 if weights[0] <= weights[1] else 1
-            weights[target] += len(entries) + 3
-            self.columns[target].append(card(hdr, sub, box, spacing=8))
+            self.chips.append(card(hdr, sub, box, spacing=8))
 
     def update(self, s):
         # Drop unpopulated sensors that report 0 °C.

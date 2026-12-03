@@ -153,7 +153,8 @@ class ProcessesPage(Page):
         self.content.append(frame)
 
         # ---- action bar ----
-        actions = Gtk.Box(spacing=10)
+        # The window stacks it into two rows when narrow (see window.py).
+        self.actions = actions = Gtk.Box(spacing=10)
         actions.add_css_class("proc-actions")
         info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
         self.sel_title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
@@ -174,9 +175,11 @@ class ProcessesPage(Page):
         self.btn_end = Gtk.Button(label="End Process", tooltip_text="Ask the process to quit (Delete)")
         self.btn_end.add_css_class("destructive-action")
         self.btn_end.connect("clicked", lambda *_: self._confirm(signal.SIGTERM))
+        buttons = Gtk.Box(spacing=10, halign=Gtk.Align.END)
         for b in (self.btn_details, self.btn_pause, self.btn_kill, self.btn_end):
             b.set_valign(Gtk.Align.CENTER)
-            actions.append(b)
+            buttons.append(b)
+        actions.append(buttons)
         self.content.append(actions)
         self._on_selection()
 
@@ -237,7 +240,8 @@ class ProcessesPage(Page):
         def setup(_f, li):
             box = Gtk.Box(spacing=10)
             img = Gtk.Image(pixel_size=18)
-            lbl = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+            # Keeps the name readable on narrow windows; the table scrolls sideways.
+            lbl = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, width_chars=14)
             box.append(img)
             box.append(lbl)
             li.set_child(box)

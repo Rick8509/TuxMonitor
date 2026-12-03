@@ -87,7 +87,9 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.split.set_sidebar(Adw.NavigationPage(title=APP_NAME, child=sidebar_view))
 
         # ---- content ----
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=150)
+        # Not homogeneous: only the page on screen has to fit the window.
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=150,
+                               hhomogeneous=False, vhomogeneous=False)
         for key in PAGE_ORDER:
             self.stack.add_named(self.pages[key], key)
 
@@ -121,6 +123,14 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 760sp"))
         bp.add_setter(self.split, "collapsed", True)
         self.add_breakpoint(bp)
+        # Smaller margins and padding, so pages fit down to the 360 px minimum.
+        # Only one breakpoint applies at a time, so this one folds the sidebar too.
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 500sp"))
+        narrow.add_setter(self.split, "collapsed", True)
+        narrow.add_setter(self.pages["processes"].actions, "orientation", Gtk.Orientation.VERTICAL)
+        narrow.connect("apply", lambda *_: self.add_css_class("narrow"))
+        narrow.connect("unapply", lambda *_: self.remove_css_class("narrow"))
+        self.add_breakpoint(narrow)
 
         self._install_actions()
         self.connect("close-request", self._on_close)

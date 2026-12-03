@@ -4,7 +4,7 @@ from __future__ import annotations
 import platform
 
 import psutil
-from gi.repository import Gtk
+from gi.repository import Gtk, Pango
 
 from . import Page
 from ..util import COLORS, fmt_duration, fmt_freq, usage_color
@@ -48,7 +48,7 @@ class CpuPage(Page):
         legend.append(legend_dot(COLORS["system"], "System / kernel"))
         top = Gtk.Box(spacing=12)
         top.append(self.value)
-        self.value_sub = Gtk.Label(xalign=0, valign=Gtk.Align.END, margin_bottom=8)
+        self.value_sub = Gtk.Label(xalign=0, valign=Gtk.Align.END, margin_bottom=8, ellipsize=Pango.EllipsizeMode.END)
         self.value_sub.add_css_class("dim-label")
         top.append(self.value_sub)
         self.content.append(card(hdr, top, self.chart, legend))
