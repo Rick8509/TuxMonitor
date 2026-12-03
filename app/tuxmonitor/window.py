@@ -124,6 +124,8 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
 
         self._install_actions()
         self.connect("close-request", self._on_close)
+        # Minimized or otherwise out of sight: GNOME suspends the window.
+        self.connect("notify::suspended", self._on_suspended)
         sampler.connect("updated", self._on_update)
         self.show_page(config.get("page", "overview"))
 
@@ -172,7 +174,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
 
     def _on_pause(self, btn):
         paused = btn.get_active()
-        self.sampler.paused = paused
+        self.sampler.set_paused(paused)
         btn.set_icon_name("media-playback-start-symbolic" if paused else "media-playback-pause-symbolic")
         self._update_title()
         if paused:
@@ -202,12 +204,25 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.stack.set_visible_child_name(name)
         self.content_page.set_title(page.title)
         self.config["page"] = name
-        self.sampler.want_procs = page.needs_procs
-        if page.needs_procs and self.sampler.latest and self.sampler.latest.procs is None:
-            self.sampler.request_now()
+        self._sync_procs()
         if self.sampler.latest:
             page.update(self.sampler.latest)
         self._update_title()
+
+    def _sync_procs(self):
+        """List processes (the costly part of each refresh) only while a
+        page that shows them is on screen."""
+        page = self.pages[self.stack.get_visible_child_name()]
+        want = page.needs_procs and not self.is_suspended()
+        if want and not self.sampler.want_procs:
+            self.sampler.want_procs = True
+            self.sampler.request_now()
+        self.sampler.want_procs = want
+
+    def _on_suspended(self, *_):
+        self._sync_procs()
+        if not self.is_suspended():
+            self.sampler.request_now()  # show fresh values right away
 
     def _update_title(self):
         page = self.pages[self.stack.get_visible_child_name()]
@@ -229,7 +244,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         v["sensors"].set_label(f"{snap.cpu_temp:.0f}°" if snap.cpu_temp is not None else "")
         self.live_label.set_label(f"● Live · every {self.sampler.interval:g}s")
 
-        if not self.get_visible():
+        if not self.get_visible() or self.is_suspended():
             return
         page = self.pages[self.stack.get_visible_child_name()]
         page.update(snap)

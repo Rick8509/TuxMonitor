@@ -32,12 +32,20 @@ class ProcItem(GObject.Object):
     threads = GObject.Property(type=int, default=0)
     status = GObject.Property(type=str, default="")
 
+    FIELDS = ("pid", "name", "user", "cpu", "mem", "threads", "status")
+    _shown: tuple = (None,) * len(FIELDS)
+
     def show(self, p: dict) -> None:
-        """Show process ``p`` in this row, notifying only what changed."""
-        values = {"pid": p["pid"], "name": p["name"], "user": p["user"], "cpu": round(p["cpu"], 1),
-                  "mem": float(p["mem"]), "threads": p["threads"], "status": p["status"]}
-        for prop, value in values.items():
-            if self.get_property(prop) != value:
+        """Show process ``p`` in this row, notifying only what changed.
+        A plain copy of the values is compared first, as reading GObject
+        properties for every row each second costs real CPU."""
+        new = (p["pid"], p["name"], p["user"], round(p["cpu"], 1), float(p["mem"]), p["threads"], p["status"])
+        old = self._shown
+        if new == old:
+            return
+        self._shown = new
+        for prop, before, value in zip(self.FIELDS, old, new):
+            if before != value:
                 self.set_property(prop, value)
 
 
