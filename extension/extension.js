@@ -777,13 +777,16 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         }
     }
 
-    destroy() {
+    // Runs on the 'destroy' signal. A destroy() override would be skipped
+    // when GNOME takes the top bar down itself (at logout or shutdown), and
+    // the timer would keep updating widgets that no longer exist.
+    _onDestroy() {
         if (this._timer) {
             GLib.source_remove(this._timer);
             this._timer = 0;
         }
         this._settings.disconnectObject(this);
-        super.destroy();
+        super._onDestroy();
     }
 });
 
@@ -809,7 +812,12 @@ export default class TuxMonitorExtension extends Extension {
     }
 
     _create() {
-        this._indicator = new TuxMonitorIndicator(this);
+        const indicator = this._indicator = new TuxMonitorIndicator(this);
+        // Forget it if GNOME takes it down itself.
+        indicator.connect('destroy', () => {
+            if (this._indicator === indicator)
+                this._indicator = null;
+        });
         const position = this._settings.get_string('panel-position');
         const index = this._settings.get_int('panel-index');
         Main.panel.addToStatusArea(this.uuid, this._indicator, index, position);
