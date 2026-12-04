@@ -4,6 +4,8 @@ All notable changes to TuxMonitor are listed here.
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-04
+
 The first version: a live system monitor in the GNOME top bar, with a full app one click away.
 
 ### Top bar widget
