@@ -1,7 +1,7 @@
 {
   "uuid": "tuxmonitor@rick8509.github.io",
   "name": "TuxMonitor",
-  "description": "A modern real-time system monitor for the top bar. Shows CPU, memory, network, disk and temperature at a glance. Left-click for a live dashboard, right-click to open the full TuxMonitor app.",
+  "description": "A live system monitor for the top bar: CPU, memory, network, disk and temperature at a glance.\n\nLeft-click for a dashboard with usage rings, network speed and the busiest processes. Right-click opens the TuxMonitor app, which you install separately from github.com/Rick8509/TuxMonitor. The widget works without it.",
   "shell-version": ["48", "49", "50"],
   "settings-schema": "org.gnome.shell.extensions.tuxmonitor",
   "url": "https://github.com/Rick8509/TuxMonitor",

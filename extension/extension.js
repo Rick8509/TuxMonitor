@@ -764,7 +764,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             appInfo = Gio.DesktopAppInfo.new(`${APP_ID}.desktop`);
         }
         if (!appInfo) {
-            Main.notify(_('TuxMonitor'), _('The TuxMonitor app is not installed. Run ./install.sh from the project folder.'));
+            Main.notify(_('TuxMonitor'), _('The TuxMonitor app isn’t installed. Get it from github.com/Rick8509/TuxMonitor'));
             return;
         }
         // The launch context hands the app an activation token. Without it,
