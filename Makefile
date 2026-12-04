@@ -19,8 +19,10 @@ check-widget:     ## Top bar widget: JavaScript syntax, settings schema, metadat
 	glib-compile-schemas --strict --dry-run extension/schemas
 	@echo "Top bar widget: OK"
 
-check-app:        ## App and installer: Python syntax, shell scripts, desktop file, app store file
-	python3 -m compileall -q app
+check-app:        ## App and installer: Python syntax, shell scripts, desktop file, app store file, versions
+	python3 -m compileall -q app scripts
+	python3 -m unittest discover -s scripts -q
+	python3 scripts/release.py check
 	bash -n install.sh
 	bash -n uninstall.sh
 	desktop-file-validate data/*.desktop

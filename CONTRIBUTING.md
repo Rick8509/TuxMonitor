@@ -63,6 +63,7 @@ app/tuxmonitor/         The app (Python, GTK 4 + libadwaita)
   util.py                 number formatting and colours
 data/                   The app's desktop file, icon and app store information (AppStream)
 install.sh, uninstall.sh  Install for the current user (no root)
+scripts/release.py      Raises the version and moves the changelog notes for a release (docs/RELEASING.md)
 ```
 
 ## Rules
@@ -77,7 +78,8 @@ install.sh, uninstall.sh  Install for the current user (no root)
 Run these before you push. GitHub runs the same ones (**Checks**) on every push and pull request.
 
 ```bash
-make check        # JavaScript syntax, settings schema, metadata, Python syntax, shell scripts, desktop file, app store file
+make check        # JavaScript syntax, settings schema, metadata, Python syntax, shell scripts, desktop file,
+                  # app store file, the release tool's tests, and that every file has the same version
 ```
 
 ## Making a change
