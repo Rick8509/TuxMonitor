@@ -62,31 +62,60 @@ TuxMonitor comes in two parts that work together:
 
 ## Install
 
-**Requirements:** GNOME 48, 49 or 50 for the top bar widget, and GTK 4.14 and libadwaita 1.8 or newer for the app (for example Ubuntu 25.10, Fedora 43, Arch or newer).
+**Requirements:** GNOME 48, 49 or 50 for the top bar widget, and GTK 4.14 and libadwaita 1.8 or newer for the app (for example Ubuntu 26.04 or Fedora 43 and newer). The app also works on other desktops.
+
+### Ubuntu, Debian, Mint
+
+1. Download `tuxmonitor_…_all.deb` from the [latest release](https://github.com/Rick8509/TuxMonitor/releases/latest).
+2. Install it (the password is asked once):
+
+   ```bash
+   sudo apt install ./tuxmonitor_*_all.deb
+   ```
+
+3. **Log out and back in**, then turn on the top bar widget in the Extensions app, or with:
+
+   ```bash
+   gnome-extensions enable tuxmonitor@rick8509.github.io
+   ```
+
+### Fedora
+
+Download `tuxmonitor-…noarch.rpm` from the [latest release](https://github.com/Rick8509/TuxMonitor/releases/latest), install it with `sudo dnf install ./tuxmonitor-*.noarch.rpm`, then do step 3 above.
+
+### Only the top bar widget
+
+Get **TuxMonitor** from [extensions.gnome.org](https://extensions.gnome.org) or the Extensions app. Right-clicking it opens the app only when the app is installed too.
+
+### Other Linux, or without admin rights
+
+This installs TuxMonitor in your home folder (`~/.local`), so no admin password is needed.
 
 1. Install what TuxMonitor needs:
 
    | Your Linux | Command |
    |---|---|
-   | Ubuntu, Debian | `sudo apt install git python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-psutil` |
-   | Fedora | `sudo dnf install git python3-gobject gtk4 libadwaita python3-psutil` |
-   | Arch | `sudo pacman -S git python-gobject gtk4 libadwaita python-psutil` |
+   | Ubuntu, Debian | `sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-psutil` |
+   | Fedora | `sudo dnf install python3-gobject gtk4 libadwaita python3-psutil` |
+   | Arch | `sudo pacman -S python-gobject gtk4 libadwaita python-psutil` |
 
-2. Download TuxMonitor and install it:
+2. Download the source code (`.tar.gz`) from the [latest release](https://github.com/Rick8509/TuxMonitor/releases/latest), unpack it, and run the installer in that folder:
 
    ```bash
-   git clone https://github.com/Rick8509/TuxMonitor.git
-   cd TuxMonitor
    ./install.sh
    ```
 
-3. **Log out and back in** once, so GNOME picks up the new top bar widget.
+3. **Log out and back in** once, so GNOME picks up the top bar widget.
 
-Everything goes into your home folder (`~/.local`), so no admin password is needed. TuxMonitor then appears in your app menu.
-
-- **Only one part:** `./install.sh --app-only` (the app works on any desktop) or `./install.sh --extension-only`.
-- **Updating:** `git pull`, then `./install.sh` again. Log out and back in if the widget changed.
+- **Only one part:** `./install.sh --app-only` or `./install.sh --extension-only`.
+- **Updating:** download the new version and run `./install.sh` again.
 - **Uninstalling:** `./uninstall.sh`. Add `--purge` to delete your settings too.
+
+### Updating and uninstalling
+
+- **Updating:** install the new `.deb` or `.rpm` the same way. If the widget changed, log out and back in.
+- **Uninstalling:** `sudo apt remove tuxmonitor` or `sudo dnf remove tuxmonitor`. Your settings stay in your home folder (see below).
+- **Switching from `install.sh` to a package:** run `./uninstall.sh` first, since a copy in your home folder is used instead of the package's.
 
 ## Using TuxMonitor
 

@@ -1,6 +1,6 @@
 UUID := tuxmonitor@rick8509.github.io
 
-.PHONY: install uninstall run check check-widget check-app zip clean
+.PHONY: install uninstall run check check-widget check-app packages zip clean
 
 install:          ## Install app + extension for the current user
 	./install.sh
@@ -19,18 +19,23 @@ check-widget:     ## Top bar widget: JavaScript syntax, settings schema, metadat
 	glib-compile-schemas --strict --dry-run extension/schemas
 	@echo "Top bar widget: OK"
 
-check-app:        ## App and installer: Python syntax, shell scripts, desktop file
-	python3 -m compileall -q app
+check-app:        ## App and installer: Python syntax, shell scripts, desktop file, app store file, versions
+	python3 -m compileall -q app scripts
+	python3 -m unittest discover -s scripts -q
+	python3 scripts/release.py check
 	bash -n install.sh
 	bash -n uninstall.sh
+	bash -n packaging/build.sh
+	sh -n packaging/test-install.sh
 	desktop-file-validate data/*.desktop
+	appstreamcli validate --no-net data/*.metainfo.xml
 	@echo "App and installer: OK"
 
-zip:              ## Build a zip for extensions.gnome.org
-	mkdir -p dist
-	gnome-extensions pack extension --force --out-dir=dist \
-		--extra-source=stats.js --extra-source=icons --schema=schemas/org.gnome.shell.extensions.tuxmonitor.gschema.xml
-	@ls -1 dist
+packages:         ## Build the .deb, the .rpm (needs rpmbuild) and the widget's .zip into dist/
+	packaging/build.sh
+
+zip:              ## Build only the widget's .zip for extensions.gnome.org
+	packaging/build.sh zip
 
 clean:
 	rm -rf dist

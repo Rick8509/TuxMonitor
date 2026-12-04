@@ -16,7 +16,6 @@ import Cairo from 'cairo';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {StatsReader, History, formatBytes, formatRate, formatRateCompact, formatDuration} from './stats.js';
@@ -754,25 +753,40 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             GLib.find_program_in_path('tuxmonitor'),
         ];
         const bin = candidates.find(p => p && GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE));
+        let appInfo = null;
         if (bin) {
-            Util.spawn(page ? [bin, '--page', page] : [bin]);
+            // Quoted for the command line; % would start a field code.
+            const args = page ? [bin, '--page', page] : [bin];
+            const commandLine = args.map(a => GLib.shell_quote(a).replaceAll('%', '%%')).join(' ');
+            appInfo = Gio.AppInfo.create_from_commandline(commandLine, 'TuxMonitor',
+                Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION);
+        } else {
+            appInfo = Gio.DesktopAppInfo.new(`${APP_ID}.desktop`);
+        }
+        if (!appInfo) {
+            Main.notify(_('TuxMonitor'), _('The TuxMonitor app isn’t installed. Get it from github.com/Rick8509/TuxMonitor'));
             return;
         }
-        const appInfo = Gio.DesktopAppInfo.new(`${APP_ID}.desktop`);
-        if (appInfo) {
-            appInfo.launch([], global.create_app_launch_context(0, -1));
-            return;
+        // The launch context hands the app an activation token. Without it,
+        // Wayland won't let an open TuxMonitor window come to the front (or
+        // back from minimized), and GNOME only says that it's ready.
+        try {
+            appInfo.launch([], global.create_app_launch_context(global.get_current_time(), -1));
+        } catch (e) {
+            Main.notify(_('TuxMonitor'), _('Could not open the app: %s').format(e.message));
         }
-        Main.notify(_('TuxMonitor'), _('The TuxMonitor app is not installed. Run ./install.sh from the project folder.'));
     }
 
-    destroy() {
+    // Runs on the 'destroy' signal. A destroy() override would be skipped
+    // when GNOME takes the top bar down itself (at logout or shutdown), and
+    // the timer would keep updating widgets that no longer exist.
+    _onDestroy() {
         if (this._timer) {
             GLib.source_remove(this._timer);
             this._timer = 0;
         }
         this._settings.disconnectObject(this);
-        super.destroy();
+        super._onDestroy();
     }
 });
 
@@ -798,7 +812,12 @@ export default class TuxMonitorExtension extends Extension {
     }
 
     _create() {
-        this._indicator = new TuxMonitorIndicator(this);
+        const indicator = this._indicator = new TuxMonitorIndicator(this);
+        // Forget it if GNOME takes it down itself.
+        indicator.connect('destroy', () => {
+            if (this._indicator === indicator)
+                this._indicator = null;
+        });
         const position = this._settings.get_string('panel-position');
         const index = this._settings.get_int('panel-index');
         Main.panel.addToStatusArea(this.uuid, this._indicator, index, position);

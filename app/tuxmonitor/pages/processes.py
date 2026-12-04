@@ -19,6 +19,9 @@ STATUS = {
 
 
 class ProcItem(GObject.Object):
+    """One row of the list. Rows stay in place; each refresh writes the
+    process that now belongs at that position into them."""
+
     __gtype_name__ = "TuxMonitorProcItem"
 
     pid = GObject.Property(type=int, default=0)
@@ -28,6 +31,22 @@ class ProcItem(GObject.Object):
     mem = GObject.Property(type=float, default=0.0)
     threads = GObject.Property(type=int, default=0)
     status = GObject.Property(type=str, default="")
+
+    FIELDS = ("pid", "name", "user", "cpu", "mem", "threads", "status")
+    _shown: tuple = (None,) * len(FIELDS)
+
+    def show(self, p: dict) -> None:
+        """Show process ``p`` in this row, notifying only what changed.
+        A plain copy of the values is compared first, as reading GObject
+        properties for every row each second costs real CPU."""
+        new = (p["pid"], p["name"], p["user"], round(p["cpu"], 1), float(p["mem"]), p["threads"], p["status"])
+        old = self._shown
+        if new == old:
+            return
+        self._shown = new
+        for prop, before, value in zip(self.FIELDS, old, new):
+            if before != value:
+                self.set_property(prop, value)
 
 
 class IconResolver:
@@ -84,37 +103,39 @@ class ProcessesPage(Page):
     def __init__(self, sampler, toast):
         super().__init__(sampler)
         self.toast = toast
-        self.items: dict[int, ProcItem] = {}
         self.me = getpass.getuser()
         self.icons = IconResolver()
         self._summary = ""
+        self._procs: list[dict] = []
+        self._sel_pid: int | None = None
+        self._sort_keys: dict[Gtk.ColumnViewColumn, tuple[str, bool]] = {}
 
         # ---- toolbar ----
         bar = Gtk.Box(spacing=12)
         self.search = Gtk.SearchEntry(placeholder_text="Search by name, PID or user", hexpand=True)
-        self.search.connect("search-changed", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
+        self.search.connect("search-changed", lambda *_: self._refresh())
         bar.append(self.search)
 
         self.scope = Adw.ToggleGroup()
         self.scope.add(Adw.Toggle(label="All", name="all"))
         self.scope.add(Adw.Toggle(label="Mine", name="mine"))
         self.scope.set_active_name("all")
-        self.scope.connect("notify::active-name", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
+        self.scope.connect("notify::active-name", lambda *_: self._refresh())
         bar.append(self.scope)
         self.content.append(bar)
 
         # ---- model ----
+        # Filtering and sorting happen in _refresh(). The list itself never
+        # reorders, so it can't scroll by itself when the order changes.
         self.store = Gio.ListStore(item_type=ProcItem)
-        self.filter = Gtk.CustomFilter.new(self._filter_func)
-        filtered = Gtk.FilterListModel(model=self.store, filter=self.filter)
         self.view = Gtk.ColumnView(show_row_separators=False, show_column_separators=False, reorderable=False)
         self.view.add_css_class("data-table")
         self.view.add_css_class("proc-table")
-        self.sort_model = Gtk.SortListModel(model=filtered, sorter=self.view.get_sorter())
-        self.selection = Gtk.SingleSelection(model=self.sort_model, autoselect=False, can_unselect=True)
+        self.selection = Gtk.SingleSelection(model=self.store, autoselect=False, can_unselect=True)
         self.selection.connect("notify::selected-item", self._on_selection)
         self.view.set_model(self.selection)
         self.view.connect("activate", lambda _v, pos: self._show_details())
+        self.view.get_sorter().connect("changed", lambda *_: self._refresh())
 
         name_col = self._name_column()
         self._column("PID", "pid", str, numeric=True, width=80)
@@ -132,7 +153,8 @@ class ProcessesPage(Page):
         self.content.append(frame)
 
         # ---- action bar ----
-        actions = Gtk.Box(spacing=10)
+        # The window stacks it into two rows when narrow (see window.py).
+        self.actions = actions = Gtk.Box(spacing=10)
         actions.add_css_class("proc-actions")
         info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
         self.sel_title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
@@ -153,9 +175,11 @@ class ProcessesPage(Page):
         self.btn_end = Gtk.Button(label="End Process", tooltip_text="Ask the process to quit (Delete)")
         self.btn_end.add_css_class("destructive-action")
         self.btn_end.connect("clicked", lambda *_: self._confirm(signal.SIGTERM))
+        buttons = Gtk.Box(spacing=10, halign=Gtk.Align.END)
         for b in (self.btn_details, self.btn_pause, self.btn_kill, self.btn_end):
             b.set_valign(Gtk.Align.CENTER)
-            actions.append(b)
+            buttons.append(b)
+        actions.append(buttons)
         self.content.append(actions)
         self._on_selection()
 
@@ -204,6 +228,7 @@ class ProcessesPage(Page):
         factory.connect("unbind", unbind)
         col = Gtk.ColumnViewColumn(title=title, factory=factory, resizable=True)
         col.set_sorter(self._sorter_for(prop, numeric))
+        self._sort_keys[col] = (prop, numeric)
         if width > 0:
             col.set_fixed_width(width)
         self.view.append_column(col)
@@ -215,7 +240,8 @@ class ProcessesPage(Page):
         def setup(_f, li):
             box = Gtk.Box(spacing=10)
             img = Gtk.Image(pixel_size=18)
-            lbl = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+            # Keeps the name readable on narrow windows; the table scrolls sideways.
+            lbl = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, width_chars=14)
             box.append(img)
             box.append(lbl)
             li.set_child(box)
@@ -223,25 +249,63 @@ class ProcessesPage(Page):
         def bind(_f, li):
             box, item = li.get_child(), li.get_item()
             img, lbl = box.get_first_child(), box.get_last_child()
-            lbl.set_label(item.props.name)
-            img.set_from_gicon(self.icons.lookup(item.props.name))
+
+            def refresh(*_):
+                lbl.set_label(item.props.name)
+                img.set_from_gicon(self.icons.lookup(item.props.name))
+            refresh()
+            box._item = item
+            box._hid = item.connect("notify::name", refresh)
+
+        def unbind(_f, li):
+            box = li.get_child()
+            if getattr(box, "_item", None) is not None:
+                box._item.disconnect(box._hid)
+                box._item = None
 
         factory.connect("setup", setup)
         factory.connect("bind", bind)
+        factory.connect("unbind", unbind)
         col = Gtk.ColumnViewColumn(title="Name", factory=factory, resizable=True)
         col.set_sorter(self._sorter_for("name", False))
+        self._sort_keys[col] = ("name", False)
         self.view.append_column(col)
         return col
 
     # ---------- filtering & selection ----------
 
-    def _filter_func(self, item) -> bool:
-        if self.scope.get_active_name() == "mine" and item.props.user != self.me:
-            return False
+    def _shown(self) -> list[dict]:
+        """The processes to list, filtered and in the order of the sorted column."""
+        procs = self._procs
+        if self.scope.get_active_name() == "mine":
+            procs = [p for p in procs if p["user"] == self.me]
         q = self.search.get_text().strip().lower()
-        if not q:
-            return True
-        return q in item.props.name.lower() or q in str(item.props.pid) or q in item.props.user.lower()
+        if q:
+            procs = [p for p in procs if q in p["name"].lower() or q in str(p["pid"]) or q in p["user"].lower()]
+        sorter = self.view.get_sorter()
+        key = self._sort_keys.get(sorter.get_primary_sort_column())
+        if key:
+            prop, numeric = key
+            procs = sorted(procs, key=(lambda p: p[prop]) if numeric else (lambda p: p[prop].casefold()),
+                           reverse=sorter.get_primary_sort_order() == Gtk.SortType.DESCENDING)
+        return procs
+
+    def _refresh(self):
+        """Write the processes into the rows, then move the selection to
+        wherever the selected process is now."""
+        procs = self._shown()
+        have, need = self.store.get_n_items(), len(procs)
+        if need > have:
+            self.store.splice(have, 0, [ProcItem() for _ in range(need - have)])
+        selected = Gtk.INVALID_LIST_POSITION
+        for i, p in enumerate(procs):
+            self.store.get_item(i).show(p)
+            if p["pid"] == self._sel_pid:
+                selected = i
+        if self.selection.get_selected() != selected:
+            self.selection.set_selected(selected)
+        if need < have:
+            self.store.splice(need, have - need, [])
 
     def _selected(self) -> ProcItem | None:
         return self.selection.get_selected_item()
@@ -249,6 +313,7 @@ class ProcessesPage(Page):
     def _on_selection(self, *_):
         item = self._selected()
         has = item is not None
+        self._sel_pid = item.props.pid if has else None
         for b in (self.btn_details, self.btn_pause, self.btn_kill, self.btn_end):
             b.set_sensitive(has)
         if not has:
@@ -272,40 +337,8 @@ class ProcessesPage(Page):
     def update(self, s):
         if s.procs is None:
             return
-        seen = set()
-        new = []
-        for p in s.procs:
-            pid = p["pid"]
-            seen.add(pid)
-            item = self.items.get(pid)
-            if item is None:
-                item = ProcItem(pid=pid, name=p["name"], user=p["user"], cpu=p["cpu"],
-                                mem=float(p["mem"]), threads=p["threads"], status=p["status"])
-                self.items[pid] = item
-                new.append(item)
-                continue
-            if abs(item.props.cpu - p["cpu"]) >= 0.05:
-                item.props.cpu = p["cpu"]
-            if item.props.mem != p["mem"]:
-                item.props.mem = float(p["mem"])
-            if item.props.threads != p["threads"]:
-                item.props.threads = p["threads"]
-            if item.props.status != p["status"]:
-                item.props.status = p["status"]
-
-        gone = self.items.keys() - seen
-        if gone:
-            for i in range(self.store.get_n_items() - 1, -1, -1):
-                if self.store.get_item(i).props.pid in gone:
-                    self.store.remove(i)
-            for pid in gone:
-                del self.items[pid]
-        if new:
-            self.store.splice(self.store.get_n_items(), 0, new)
-
-        sorter = self.sort_model.get_sorter()
-        if sorter is not None:
-            sorter.changed(Gtk.SorterChange.DIFFERENT)
+        self._procs = s.procs
+        self._refresh()
         self._summary = f"{s.nprocs} processes · {s.nthreads:,} threads"
 
     # ---------- actions ----------
@@ -314,15 +347,18 @@ class ProcessesPage(Page):
         item = self._selected()
         if item:
             sig = signal.SIGCONT if item.props.status == "stopped" else signal.SIGSTOP
-            self._send(item, sig)
+            self._send(item.props.pid, item.props.name, sig)
 
     def _confirm(self, sig):
         item = self._selected()
         if item is None:
             return
+        # The row may show another process by the time you answer, so keep
+        # the one you picked.
+        pid, name = item.props.pid, item.props.name
         force = sig == signal.SIGKILL
         dialog = Adw.AlertDialog(
-            heading=f"{'Kill' if force else 'End'} “{item.props.name}”?",
+            heading=f"{'Kill' if force else 'End'} “{name}”?",
             body=("The process will be stopped immediately. Unsaved data will be lost."
                   if force else
                   "The process will be asked to quit. Unsaved data may be lost."),
@@ -332,11 +368,10 @@ class ProcessesPage(Page):
         dialog.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
-        dialog.connect("response", lambda _d, r: r == "ok" and self._send(item, sig))
+        dialog.connect("response", lambda _d, r: r == "ok" and self._send(pid, name, sig))
         dialog.present(self.get_root())
 
-    def _send(self, item, sig):
-        pid, name = item.props.pid, item.props.name
+    def _send(self, pid, name, sig):
         try:
             os.kill(pid, sig)
             verb = {signal.SIGTERM: "Ended", signal.SIGKILL: "Killed",

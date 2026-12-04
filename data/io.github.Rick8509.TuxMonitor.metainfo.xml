@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- App store information (AppStream), shown by GNOME Software, KDE Discover and others.
+     Installed to share/metainfo/ by the packages and by install.sh.
+     The release tool (scripts/release.py) adds a <release> entry for each version. -->
+<component type="desktop-application">
+  <id>io.github.Rick8509.TuxMonitor</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>TuxMonitor</name>
+  <summary>See what your computer is doing, right from the top bar</summary>
+  <developer id="io.github.rick8509">
+    <name>Rick8509</name>
+  </developer>
+
+  <description>
+    <p>
+      TuxMonitor is a live system monitor for Linux. It shows CPU, memory, disks, network,
+      temperatures and processes, updated every second.
+    </p>
+    <p>
+      On GNOME, a small widget in the top bar keeps the numbers in view. Click it for a
+      dashboard with usage rings and the busiest processes; right-click it to open the app.
+      The app works on any desktop.
+    </p>
+    <p>Features:</p>
+    <ul>
+      <li>Overview with rings for CPU, memory, disk and temperature, and live charts</li>
+      <li>Processes: sort, search, end, kill, stop and continue, with details for each one</li>
+      <li>CPU load, frequency and a tile per thread</li>
+      <li>Memory and swap, and what uses the most</li>
+      <li>Read and write speed and free space for every drive</li>
+      <li>Download and upload speed for each network device</li>
+      <li>Every temperature sensor, fans and battery</li>
+      <li>System information you can copy for bug reports</li>
+      <li>Point at any chart for exact values, or pause to look closer</li>
+      <li>Light and dark look, and keyboard shortcuts</li>
+    </ul>
+    <p>TuxMonitor doesn't send anything over the internet.</p>
+  </description>
+
+  <launchable type="desktop-id">io.github.Rick8509.TuxMonitor.desktop</launchable>
+  <provides>
+    <binary>tuxmonitor</binary>
+  </provides>
+
+  <categories>
+    <category>System</category>
+    <category>Monitor</category>
+  </categories>
+  <keywords>
+    <keyword>system monitor</keyword>
+    <keyword>task manager</keyword>
+    <keyword>processes</keyword>
+    <keyword>cpu</keyword>
+    <keyword>memory</keyword>
+    <keyword>temperature</keyword>
+  </keywords>
+
+  <url type="homepage">https://github.com/Rick8509/TuxMonitor</url>
+  <url type="bugtracker">https://github.com/Rick8509/TuxMonitor/issues</url>
+  <url type="vcs-browser">https://github.com/Rick8509/TuxMonitor</url>
+  <url type="contribute">https://github.com/Rick8509/TuxMonitor/blob/main/CONTRIBUTING.md</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Overview: rings for CPU, memory, disk and temperature, and live charts</caption>
+      <image>https://raw.githubusercontent.com/Rick8509/TuxMonitor/main/docs/screenshots/overview.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>CPU: load, frequency and a tile per thread</caption>
+      <image>https://raw.githubusercontent.com/Rick8509/TuxMonitor/main/docs/screenshots/cpu.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Sensors: temperatures, fans and battery</caption>
+      <image>https://raw.githubusercontent.com/Rick8509/TuxMonitor/main/docs/screenshots/sensors.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The dashboard under the top bar widget</caption>
+      <image>https://raw.githubusercontent.com/Rick8509/TuxMonitor/main/docs/screenshots/dropdown.png</image>
+    </screenshot>
+  </screenshots>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#c9c4ff</color>
+    <color type="primary" scheme_preference="dark">#3b3494</color>
+  </branding>
+
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.1.0" date="2026-12-04">
+      <url type="details">https://github.com/Rick8509/TuxMonitor/releases/tag/v0.1.0</url>
+    </release>
+  </releases>
+</component>

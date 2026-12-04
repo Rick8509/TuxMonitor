@@ -55,7 +55,7 @@ PY
 install_app() {
   bold "Installing the TuxMonitor app"
   rm -rf "$DATA/tuxmonitor"
-  mkdir -p "$DATA/tuxmonitor" "$BIN" "$DATA/applications" "$DATA/icons/hicolor/scalable/apps"
+  mkdir -p "$DATA/tuxmonitor" "$BIN" "$DATA/applications" "$DATA/icons/hicolor/scalable/apps" "$DATA/metainfo"
   cp -r "$ROOT/app/tuxmonitor" "$DATA/tuxmonitor/"
   find "$DATA/tuxmonitor" -name '__pycache__' -type d -prune -exec rm -rf {} +
 
@@ -68,6 +68,7 @@ LAUNCHER
 
   sed "s|^Exec=tuxmonitor|Exec=$BIN/tuxmonitor|" "$ROOT/data/$APP_ID.desktop" > "$DATA/applications/$APP_ID.desktop"
   cp "$ROOT/data/icons/$APP_ID.svg" "$DATA/icons/hicolor/scalable/apps/"
+  cp "$ROOT/data/$APP_ID.metainfo.xml" "$DATA/metainfo/"
   gtk-update-icon-cache -q -t -f "$DATA/icons/hicolor" 2>/dev/null || true
   update-desktop-database -q "$DATA/applications" 2>/dev/null || true
   ok "App installed  →  $BIN/tuxmonitor"

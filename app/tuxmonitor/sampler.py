@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Background sampler.
 
-All psutil calls happen on a worker thread. Each sample is handed to the GTK
+All measuring happens on a worker thread. Each sample is handed to the GTK
 main loop, where histories are updated and the ``updated`` signal fires.
 """
 
 from __future__ import annotations
 
 import os
+import pwd
 import re
 import threading
 import time
@@ -24,6 +25,11 @@ SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "efivarfs", "fuse.snapfus
 CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "soc_thermal", "thinkpad", "acpitz")
 
 HISTORY_SIZE = 120
+
+CLOCK_TICKS = os.sysconf("SC_CLK_TCK")
+# Process states in /proc/<pid>/stat, named like psutil names them.
+STATES = {"R": "running", "S": "sleeping", "D": "disk-sleep", "T": "stopped", "t": "tracing-stop",
+          "Z": "zombie", "X": "dead", "x": "dead", "I": "idle", "P": "parked", "W": "waking", "K": "wake-kill"}
 
 
 def is_virtual_iface(name: str) -> bool:
@@ -94,6 +100,11 @@ class Sampler(GObject.Object):
         self._prev: dict[str, Any] = {}
         self._tick = 0
         self._cache: dict[str, Any] = {}
+        # Process list state: CPU ticks per PID, full names, user names.
+        self._proc_ticks: dict[int, tuple[int, int]] = {}
+        self._proc_time = 0.0
+        self._names: dict[tuple[int, int, str], str] = {}
+        self._users: dict[int, str] = {}
 
     # ---------- lifecycle ----------
 
@@ -113,6 +124,11 @@ class Sampler(GObject.Object):
         self.interval = seconds
         self._wake.set()
 
+    def set_paused(self, paused: bool) -> None:
+        """Nothing is measured while paused, so pausing saves CPU too."""
+        self.paused = paused
+        self._wake.set()
+
     def request_now(self) -> None:
         self._wake.set()
 
@@ -128,6 +144,10 @@ class Sampler(GObject.Object):
         # Short first wait so cpu_percent has a baseline.
         self._stop.wait(0.3)
         while not self._stop.is_set():
+            if self.paused:
+                self._wake.wait()
+                self._wake.clear()
+                continue
             started = time.monotonic()
             try:
                 snap = self._sample()
@@ -259,7 +279,7 @@ class Sampler(GObject.Object):
         s.uptime = time.time() - self.boot_time
 
         if self.want_procs:
-            s.procs = self._processes()
+            s.procs = self._processes(now)
             s.nprocs = len(s.procs)
             s.nthreads = sum(p["threads"] or 0 for p in s.procs)
         else:
@@ -299,19 +319,91 @@ class Sampler(GObject.Object):
                 return entries[0].current
         return None
 
-    def _processes(self) -> list[dict]:
+    def _processes(self, now: float) -> list[dict]:
+        """Every process, read straight from /proc.
+
+        This runs every second on three pages, and psutil takes almost
+        three times as long for the same fields. Values match psutil's: CPU is
+        the share of the whole machine, memory is the resident size, the
+        user is the real user.
+        """
         procs = []
-        attrs = ["pid", "name", "username", "cpu_percent", "memory_info", "num_threads", "status"]
-        for p in psutil.process_iter(attrs, ad_value=None):
-            i = p.info
-            mi = i.get("memory_info")
+        ticks: dict[int, tuple[int, int]] = {}
+        names: dict[tuple[int, int, str], str] = {}
+        span = now - self._proc_time if self._proc_time else 0.0
+        for entry in os.scandir("/proc"):
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            try:
+                with open(f"/proc/{pid}/stat", "rb") as f:
+                    stat = f.read()
+                uid, rss = self._status(pid)
+                # The name sits in brackets and may itself hold spaces or brackets.
+                end = stat.rfind(b")")
+                comm = stat[stat.find(b"(") + 1:end].decode(errors="replace")
+                fields = stat[end + 2:].split()
+                used = int(fields[11]) + int(fields[12])  # user + system CPU ticks
+                start = int(fields[19])  # start time; tells a reused PID apart
+                threads = int(fields[17])
+            except (OSError, ValueError, IndexError):  # gone meanwhile
+                continue
+            key = (pid, start, comm)
+            names[key] = self._names.get(key) or self._full_name(pid, comm)
+            prev = self._proc_ticks.get(pid)
+            cpu = 0.0
+            if prev and prev[0] == start and span > 0:
+                cpu = (used - prev[1]) / CLOCK_TICKS / span * 100 / self.ncpu
+            ticks[pid] = (start, used)
             procs.append({
-                "pid": i["pid"],
-                "name": i.get("name") or "?",
-                "user": i.get("username") or "",
-                "cpu": (i.get("cpu_percent") or 0.0) / self.ncpu,
-                "mem": mi.rss if mi else 0,
-                "threads": i.get("num_threads") or 0,
-                "status": i.get("status") or "",
+                "pid": pid,
+                "name": names[key],
+                "user": self._user(uid),
+                "cpu": max(0.0, cpu),
+                "mem": rss,
+                "threads": threads,
+                "status": STATES.get(fields[0].decode(), fields[0].decode()),
             })
+        self._proc_ticks, self._proc_time, self._names = ticks, now, names
         return procs
+
+    @staticmethod
+    def _status(pid: int) -> tuple[int, int]:
+        """Real user ID and resident memory in bytes. The memory figure in
+        /proc/<pid>/stat is only an estimate on newer kernels."""
+        uid, rss = None, 0
+        with open(f"/proc/{pid}/status", "rb") as f:
+            for line in f:
+                if line.startswith(b"Uid:"):
+                    uid = int(line.split()[1])
+                elif line.startswith(b"VmRSS:"):  # missing for kernel threads
+                    rss = int(line.split()[1]) * 1024
+                    break
+        if uid is None:
+            raise ValueError("no Uid line")
+        return uid, rss
+
+    def _user(self, uid: int) -> str:
+        name = self._users.get(uid)
+        if name is None:
+            try:
+                name = pwd.getpwuid(uid).pw_name
+            except KeyError:
+                name = str(uid)
+            self._users[uid] = name
+        return name
+
+    @staticmethod
+    def _full_name(pid: int, comm: str) -> str:
+        """Linux cuts names to 15 characters; take the full one from the
+        command line, like psutil does."""
+        if len(comm) < 15:
+            return comm or "?"
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                data = f.read().rstrip(b"\0")
+        except OSError:
+            return comm
+        first = data.split(b"\0" if b"\0" in data else b" ")[0]
+        full = os.path.basename(first.decode(errors="replace"))
+        return full if full.startswith(comm) else comm

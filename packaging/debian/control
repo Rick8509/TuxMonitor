@@ -1,0 +1,19 @@
+Package: tuxmonitor
+Version: @VERSION@
+Architecture: all
+Maintainer: Rick8509 <98957128+Rick8509@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: python3, python3-gi, gir1.2-gtk-4.0 (>= 4.14), gir1.2-adw-1 (>= 1.8), python3-psutil
+Recommends: pkexec
+Suggests: gnome-shell (>= 48)
+Section: utils
+Priority: optional
+Homepage: https://github.com/Rick8509/TuxMonitor
+Description: live system monitor for the GNOME top bar, with a full app
+ TuxMonitor shows CPU, memory, disks, network, temperatures and processes,
+ updated every second. On GNOME, a widget in the top bar keeps the numbers in
+ view: click it for a dashboard, right-click it to open the app. The app works
+ on any desktop.
+ .
+ The top bar widget is installed for everyone on the computer. Log out and back
+ in, then turn it on in the Extensions app.

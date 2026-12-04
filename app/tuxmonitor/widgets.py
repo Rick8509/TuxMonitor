@@ -402,7 +402,8 @@ def card_header(title: str, icon: str | None = None, accent: str | None = None) 
         if accent:
             img.add_css_class(f"accent-{accent}")
         box.append(img)
-    t = Gtk.Label(label=title, xalign=0, hexpand=True)
+    # Long titles (a CPU's full name) end in "…" on narrow windows.
+    t = Gtk.Label(label=title, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
     t.add_css_class("card-title")
     box.append(t)
     value = Gtk.Label(xalign=1)
@@ -411,18 +412,18 @@ def card_header(title: str, icon: str | None = None, accent: str | None = None) 
     return box, value
 
 
-class StatGrid(Gtk.Grid):
-    """Two-column key/value grid with live-updatable values."""
+class StatGrid(Gtk.FlowBox):
+    """Titled values with live-updatable values, in up to ``columns``
+    columns. Narrow windows get fewer columns."""
 
     def __init__(self, columns: int = 2):
-        super().__init__(column_spacing=24, row_spacing=10)
-        self.columns = columns
+        super().__init__(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+                         min_children_per_line=1, max_children_per_line=columns,
+                         column_spacing=24, row_spacing=10, valign=Gtk.Align.START)
+        self.add_css_class("tuxmonitor-flow")
         self._values: dict[str, Gtk.Label] = {}
-        self._n = 0
 
     def add(self, key: str, title: str, value: str = "–") -> Gtk.Label:
-        col = self._n % self.columns
-        row = self._n // self.columns
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
         t = Gtk.Label(label=title, xalign=0)
         t.add_css_class("stat-title")
@@ -430,9 +431,8 @@ class StatGrid(Gtk.Grid):
         v.add_css_class("stat-value")
         box.append(t)
         box.append(v)
-        self.attach(box, col, row, 1, 1)
+        flow_append(self, box)
         self._values[key] = v
-        self._n += 1
         return v
 
     def set(self, key: str, value: str):
@@ -467,3 +467,58 @@ def flow_append(fb: Gtk.FlowBox, widget: Gtk.Widget):
     child = Gtk.FlowBoxChild(focusable=False)
     child.set_child(widget)
     fb.append(child)
+
+
+class MasonryLayout(Gtk.LayoutManager):
+    """Children in up to ``columns`` columns, each at its natural height and
+    added to the shortest column. Uses fewer columns when they don't fit."""
+
+    def __init__(self, columns: int = 2, spacing: int = 16):
+        super().__init__()
+        self.columns = columns
+        self.spacing = spacing
+
+    @staticmethod
+    def _children(widget):
+        child = widget.get_first_child()
+        while child is not None:
+            if child.should_layout():
+                yield child
+            child = child.get_next_sibling()
+
+    def _place(self, widget, width: int):
+        """(child, x, y, width, height) for each child, and the total height."""
+        kids = list(self._children(widget))
+        widest = max((c.measure(Gtk.Orientation.HORIZONTAL, -1)[0] for c in kids), default=0)
+        n = self.columns
+        while n > 1 and width - self.spacing * (n - 1) < widest * n:
+            n -= 1
+        col_w = max(widest, (width - self.spacing * (n - 1)) // n)
+        heights = [0] * n
+        places = []
+        for c in kids:
+            h = c.measure(Gtk.Orientation.VERTICAL, col_w)[1]
+            i = heights.index(min(heights))
+            y = heights[i] + (self.spacing if heights[i] else 0)
+            places.append((c, i * (col_w + self.spacing), y, col_w, h))
+            heights[i] = y + h
+        return places, max(heights, default=0)
+
+    def do_get_request_mode(self, widget):
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def do_measure(self, widget, orientation, for_size):
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            sizes = [c.measure(orientation, -1)[:2] for c in self._children(widget)]
+            if not sizes:
+                return 0, 0, -1, -1
+            minimum = max(s[0] for s in sizes)
+            natural = max(s[1] for s in sizes) * self.columns + self.spacing * (self.columns - 1)
+            return minimum, max(minimum, natural), -1, -1
+        width = for_size if for_size >= 0 else self.do_measure(widget, Gtk.Orientation.HORIZONTAL, -1)[0]
+        height = self._place(widget, width)[1]
+        return height, height, -1, -1
+
+    def do_allocate(self, widget, width, height, baseline):
+        for child, x, y, w, h in self._place(widget, width)[0]:
+            child.allocate(w, h, -1, Gsk.Transform().translate(_pt(x, y)))

@@ -4,7 +4,7 @@ TuxMonitor can end, kill and stop processes, and asks for your password (through
 
 ## Supported versions
 
-Security fixes go into the newest version on the `dev` branch, and into the next release.
+Only the [latest release](https://github.com/Rick8509/TuxMonitor/releases/latest) gets security fixes. A fix goes into the `dev` branch first and comes out as a new release (usually a patch version such as 0.1.1).
 
 ## Reporting a problem
 

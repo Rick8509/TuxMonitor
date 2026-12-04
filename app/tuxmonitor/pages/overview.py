@@ -5,7 +5,7 @@ from gi.repository import Gtk, Pango
 
 from . import Page
 from ..util import COLORS, fmt_bytes, fmt_duration, fmt_rate, temp_color, usage_color
-from ..widgets import Chart, Ring, Series, card, card_header, flow_append, legend_dot, responsive_flow
+from ..widgets import Chart, Ring, Series, StatGrid, card, card_header, flow_append, legend_dot, responsive_flow
 
 
 class OverviewPage(Page):
@@ -125,23 +125,15 @@ class OverviewPage(Page):
         flow_append(bottom, c)
 
         hdr, _ = card_header("At a glance", "tuxmonitor-system-symbolic", "cpu")
-        self.facts = Gtk.Grid(column_spacing=18, row_spacing=10)
+        self.facts = StatGrid(columns=2)
         self.fact_values = {}
-        for i, (key, title) in enumerate((
+        for key, title in (
             ("uptime", "Uptime"), ("load", "Load average"),
             ("procs", "Processes"), ("threads", "Threads"),
             ("net_total", "Downloaded since boot"), ("net_total_up", "Uploaded since boot"),
             ("battery", "Battery"), ("freq", "CPU frequency"),
-        )):
-            t = Gtk.Label(label=title, xalign=0)
-            t.add_css_class("stat-title")
-            v = Gtk.Label(label="–", xalign=0)
-            v.add_css_class("stat-value")
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
-            box.append(t)
-            box.append(v)
-            self.facts.attach(box, i % 2, i // 2, 1, 1)
-            self.fact_values[key] = v
+        ):
+            self.fact_values[key] = self.facts.add(key, title)
         flow_append(bottom, card(hdr, self.facts))
         self.content.append(bottom)
 

@@ -13,7 +13,7 @@ Install the same packages as in the [README](README.md#install), plus a few tool
 ```bash
 # Ubuntu / Debian
 sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-psutil \
-  libglib2.0-bin desktop-file-utils nodejs
+  libglib2.0-bin desktop-file-utils appstream nodejs
 ```
 
 ## Run it
@@ -61,8 +61,10 @@ app/tuxmonitor/         The app (Python, GTK 4 + libadwaita)
   widgets.py              charts, rings and bars, drawn with GTK's snapshot API
   pages/                  one file per page: overview, processes, cpu, memory, storage, network, sensors, system
   util.py                 number formatting and colours
-data/                   The app's desktop file and icon
+data/                   The app's desktop file, icon and app store information (AppStream)
 install.sh, uninstall.sh  Install for the current user (no root)
+scripts/release.py      Raises the version and moves the changelog notes for a release (docs/RELEASING.md)
+packaging/              Builds the .deb, .rpm and the widget's .zip (make packages), and tests them
 ```
 
 ## Rules
@@ -77,8 +79,11 @@ install.sh, uninstall.sh  Install for the current user (no root)
 Run these before you push. GitHub runs the same ones (**Checks**) on every push and pull request.
 
 ```bash
-make check        # JavaScript syntax, settings schema, metadata, Python syntax, shell scripts, desktop file
+make check        # JavaScript syntax, settings schema, metadata, Python syntax, shell scripts, desktop file,
+                  # app store file, the release tool's tests, and that every file has the same version
 ```
+
+GitHub also builds the `.deb` and `.rpm`, installs each one on a clean Ubuntu and Fedora, starts the app and removes it again (the **Packages** check). To build them yourself: `make packages` (the `.rpm` needs `sudo apt install rpm`); they end up in `dist/`.
 
 ## Making a change
 
@@ -89,4 +94,4 @@ make check        # JavaScript syntax, settings schema, metadata, Python syntax,
 
 ## Releases
 
-`main` only receives releases: when `dev` is ready, a pull request from `dev` to `main` brings the changes over, and `main` only accepts it when the checks pass.
+`main` only receives releases: when `dev` is ready, the **Prepare Release** workflow opens a pull request from `dev` to `main`, and merging it publishes the packages on GitHub. [docs/RELEASING.md](docs/RELEASING.md) explains every step, including the upload to extensions.gnome.org.

@@ -1,0 +1,141 @@
+name: Build and Publish
+
+# Step 2 of a release (docs/RELEASING.md): runs when the "Release vX.Y.Z" pull request
+# is merged into main. Builds the .deb, the .rpm and the widget's .zip, tries each
+# package on a clean system, adds checksums and a signed record of the build, tags
+# the version and publishes the GitHub Release with the changelog notes. Nothing is
+# published unless every step before it succeeded.
+#
+# Run it by hand (from main) only to publish again after a failed run; a version
+# that is already released is never published twice.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Decide what to publish
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      publish: ${{ steps.decide.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that every file has the same version and the changelog has its notes
+        id: check
+        run: python3 scripts/release.py check "$(python3 scripts/release.py current)"
+      - name: Decide
+        id: decide
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "v$VERSION is already released; nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Releases are published from main only."
+            exit 1
+          else
+            echo "Publishing v$VERSION." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build the packages and try them
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm zip libglib2.0-bin
+      - name: Build the .deb, the .rpm and the widget's .zip
+        run: make packages
+      - name: Check the files
+        run: |
+          cd dist
+          for f in "tuxmonitor_${VERSION}_all.deb" "tuxmonitor-${VERSION}-1.noarch.rpm" \
+                   "tuxmonitor@rick8509.github.io.shell-extension.zip"; do
+            [ -f "$f" ] || { echo "::error::Missing $f"; ls -la; exit 1; }
+          done
+          [ "$(ls | wc -l)" = 3 ] || { echo "::error::Expected exactly three files"; ls -la; exit 1; }
+          deb_version=$(dpkg-deb -f "tuxmonitor_${VERSION}_all.deb" Version)
+          [ "$deb_version" = "$VERSION" ] || { echo "::error::The .deb says version $deb_version, expected $VERSION"; exit 1; }
+          unzip -p tuxmonitor@rick8509.github.io.shell-extension.zip metadata.json | grep -q "\"version-name\": \"$VERSION\"" \
+            || { echo "::error::The widget's .zip doesn't say version $VERSION"; exit 1; }
+      - name: Try the .deb on Ubuntu 26.04
+        run: docker run --rm -v "$PWD:/src" -w /src -e VERSION ubuntu:26.04 packaging/test-install.sh "dist/tuxmonitor_${VERSION}_all.deb"
+      - name: Try the .rpm on Fedora 44
+        run: docker run --rm -v "$PWD:/src" -w /src -e VERSION fedora:44 packaging/test-install.sh "dist/tuxmonitor-${VERSION}-1.noarch.rpm"
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Publish the GitHub Release
+    needs: [plan, build]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the tag and the release
+      id-token: write # sign the build record
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+      - name: Record how the files were built (signed build provenance)
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.zip
+      - name: Write the release notes
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          {
+            echo "**Download** the file for your Linux under *Assets* below: the \`.deb\` for Ubuntu, Debian and Mint, the \`.rpm\` for Fedora. Each one installs the app and the top bar widget. On other Linux, or for the widget alone, see [Install](https://github.com/$GITHUB_REPOSITORY#install) in the README."
+            echo
+            python3 scripts/release.py notes "$VERSION"
+            echo
+            echo "---"
+            echo "Checksums are in \`SHA256SUMS.txt\`. Each file has a signed record that it was built here: \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
+          } > "$RUNNER_TEMP/notes.md"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          # Upload everything to a draft first, then publish it, so nobody sees a half-uploaded release.
+          gh release create "v$VERSION" dist/* --draft --target "$GITHUB_SHA" \
+            --title "TuxMonitor $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release edit "v$VERSION" --draft=false --latest
+          url=$(gh release view "v$VERSION" --json url --jq .url)
+          {
+            echo "### TuxMonitor $VERSION is published: $url"
+            echo "Next: upload \`tuxmonitor@rick8509.github.io.shell-extension.zip\` from the release to https://extensions.gnome.org/upload/ (docs/RELEASING.md)."
+          } >> "$GITHUB_STEP_SUMMARY"
