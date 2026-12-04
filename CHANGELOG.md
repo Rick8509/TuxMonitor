@@ -17,3 +17,8 @@ The first version: a live system monitor in the GNOME top bar, with a full app o
 - Processes: sort, search, show all or only yours, end, kill, stop and continue, and details for each process.
 - Point at any chart for exact values; **Pause** freezes the charts.
 - **Copy system info** on the System page for bug reports.
+
+### Install
+- A `.deb` for Ubuntu, Debian and Mint and an `.rpm` for Fedora, each with the app and the widget.
+- The widget on its own for extensions.gnome.org.
+- `install.sh` for other Linux, or to install without admin rights.
