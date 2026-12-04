@@ -23,8 +23,8 @@ jobs:
     name: Top bar widget (JavaScript, settings schema, metadata)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Install tools
@@ -37,7 +37,7 @@ jobs:
     name: App and installer (Python, shell scripts, desktop file)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install tools
         run: |
           sudo apt-get update
@@ -48,7 +48,7 @@ jobs:
     name: Packages (build the .deb and .rpm, install and start them)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install tools
         run: |
           sudo apt-get update
