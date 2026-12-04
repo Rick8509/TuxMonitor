@@ -5,5 +5,5 @@
   "shell-version": ["48", "49", "50"],
   "settings-schema": "org.gnome.shell.extensions.tuxmonitor",
   "url": "https://github.com/Rick8509/TuxMonitor",
-  "version-name": "1.0.0"
+  "version-name": "0.1.0"
 }

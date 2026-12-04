@@ -17,7 +17,8 @@ if uuid in current:
     subprocess.run(["gsettings", "set", "org.gnome.shell", "enabled-extensions", str(current)], check=True)
 PY
 rm -rf "$DATA/gnome-shell/extensions/$UUID" "$DATA/tuxmonitor" "$HOME/.local/bin/tuxmonitor" \
-       "$DATA/applications/$APP_ID.desktop" "$DATA/icons/hicolor/scalable/apps/$APP_ID.svg"
+       "$DATA/applications/$APP_ID.desktop" "$DATA/icons/hicolor/scalable/apps/$APP_ID.svg" \
+       "$DATA/metainfo/$APP_ID.metainfo.xml"
 gtk-update-icon-cache -q -t -f "$DATA/icons/hicolor" 2>/dev/null || true
 update-desktop-database -q "$DATA/applications" 2>/dev/null || true
 

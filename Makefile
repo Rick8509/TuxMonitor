@@ -19,11 +19,12 @@ check-widget:     ## Top bar widget: JavaScript syntax, settings schema, metadat
 	glib-compile-schemas --strict --dry-run extension/schemas
 	@echo "Top bar widget: OK"
 
-check-app:        ## App and installer: Python syntax, shell scripts, desktop file
+check-app:        ## App and installer: Python syntax, shell scripts, desktop file, app store file
 	python3 -m compileall -q app
 	bash -n install.sh
 	bash -n uninstall.sh
 	desktop-file-validate data/*.desktop
+	appstreamcli validate --no-net data/*.metainfo.xml
 	@echo "App and installer: OK"
 
 zip:              ## Build a zip for extensions.gnome.org

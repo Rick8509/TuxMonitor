@@ -13,7 +13,7 @@ Install the same packages as in the [README](README.md#install), plus a few tool
 ```bash
 # Ubuntu / Debian
 sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-psutil \
-  libglib2.0-bin desktop-file-utils nodejs
+  libglib2.0-bin desktop-file-utils appstream nodejs
 ```
 
 ## Run it
@@ -61,7 +61,7 @@ app/tuxmonitor/         The app (Python, GTK 4 + libadwaita)
   widgets.py              charts, rings and bars, drawn with GTK's snapshot API
   pages/                  one file per page: overview, processes, cpu, memory, storage, network, sensors, system
   util.py                 number formatting and colours
-data/                   The app's desktop file and icon
+data/                   The app's desktop file, icon and app store information (AppStream)
 install.sh, uninstall.sh  Install for the current user (no root)
 ```
 
@@ -77,7 +77,7 @@ install.sh, uninstall.sh  Install for the current user (no root)
 Run these before you push. GitHub runs the same ones (**Checks**) on every push and pull request.
 
 ```bash
-make check        # JavaScript syntax, settings schema, metadata, Python syntax, shell scripts, desktop file
+make check        # JavaScript syntax, settings schema, metadata, Python syntax, shell scripts, desktop file, app store file
 ```
 
 ## Making a change
