@@ -1,7 +1,7 @@
 name: Checks
 
 # Tests every push to dev and main and every pull request. main only accepts a
-# merge when both jobs pass, so rename a job only together with main's settings.
+# merge when all jobs pass, so rename a job only together with main's settings.
 # Run the same checks locally with `make check`.
 
 on:
@@ -43,3 +43,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends desktop-file-utils appstream
       - run: make check-app
+
+  packages:
+    name: Packages (build the .deb and .rpm, install and start them)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm zip libglib2.0-bin
+      - name: Build the .deb, the .rpm and the widget's .zip
+        run: make packages
+      # Each package goes into a fresh container: installed with only what it
+      # asks for, started on a virtual screen, then removed again.
+      - name: Try the .deb on Ubuntu 26.04
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src -e VERSION="$(python3 scripts/release.py current)" \
+            ubuntu:26.04 packaging/test-install.sh dist/tuxmonitor_*_all.deb
+      - name: Try the .rpm on Fedora 44
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src -e VERSION="$(python3 scripts/release.py current)" \
+            fedora:44 packaging/test-install.sh dist/tuxmonitor-*.noarch.rpm

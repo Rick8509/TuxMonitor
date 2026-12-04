@@ -64,6 +64,7 @@ app/tuxmonitor/         The app (Python, GTK 4 + libadwaita)
 data/                   The app's desktop file, icon and app store information (AppStream)
 install.sh, uninstall.sh  Install for the current user (no root)
 scripts/release.py      Raises the version and moves the changelog notes for a release (docs/RELEASING.md)
+packaging/              Builds the .deb, .rpm and the widget's .zip (make packages), and tests them
 ```
 
 ## Rules
@@ -81,6 +82,8 @@ Run these before you push. GitHub runs the same ones (**Checks**) on every push 
 make check        # JavaScript syntax, settings schema, metadata, Python syntax, shell scripts, desktop file,
                   # app store file, the release tool's tests, and that every file has the same version
 ```
+
+GitHub also builds the `.deb` and `.rpm`, installs each one on a clean Ubuntu and Fedora, starts the app and removes it again (the **Packages** check). To build them yourself: `make packages` (the `.rpm` needs `sudo apt install rpm`); they end up in `dist/`.
 
 ## Making a change
 
