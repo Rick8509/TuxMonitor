@@ -94,4 +94,4 @@ GitHub also builds the `.deb` and `.rpm`, installs each one on a clean Ubuntu an
 
 ## Releases
 
-`main` only receives releases: when `dev` is ready, a pull request from `dev` to `main` brings the changes over, and `main` only accepts it when the checks pass.
+`main` only receives releases: when `dev` is ready, the **Prepare Release** workflow opens a pull request from `dev` to `main`, and merging it publishes the packages on GitHub. [docs/RELEASING.md](docs/RELEASING.md) explains every step, including the upload to extensions.gnome.org.
