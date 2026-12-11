@@ -36,6 +36,11 @@ def is_virtual_iface(name: str) -> bool:
     return bool(VIRTUAL_IFACE.match(name))
 
 
+def is_system_mount(path: str) -> bool:
+    # USB drives are in /run/media on Fedora and Arch (in /media on Ubuntu).
+    return path.startswith(("/snap", "/var/snap", "/run/")) and not path.startswith("/run/media/")
+
+
 def process_start(pid: int) -> int | None:
     """When process ``pid`` started, or None if there is none. Linux reuses
     process IDs; the ID and the start time together name one process."""
@@ -332,8 +337,7 @@ class Sampler(GObject.Object):
         out, seen = [], set()
         for p in psutil.disk_partitions(all=False):
             if (p.fstype in SKIP_FS or p.device.startswith("/dev/loop")
-                    or p.mountpoint.startswith(("/snap", "/var/snap", "/run/"))
-                    or p.device in seen):
+                    or is_system_mount(p.mountpoint) or p.device in seen):
                 continue
             seen.add(p.device)
             try:

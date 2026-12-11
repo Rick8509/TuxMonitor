@@ -11,6 +11,8 @@ All notable changes to TuxMonitor are listed here.
 - Processes: the stop button turns into a continue button right after you stop a process, and back again when you continue it.
 - The app remembers the open page, window size and refresh rate after you log out or shut down, not only after you quit it.
 - Processes: ending or stopping a process can no longer reach a different one that got the same process ID after the first one exited.
+- Storage: USB drives show up on Fedora and Arch too.
+- `install.sh` asks for libadwaita 1.8, which the app needs (the keyboard shortcuts window crashed with 1.7). `./install.sh --extension-only` no longer asks for anything the widget doesn't use.
 
 ## 0.1.0 - 2026-12-04
 
