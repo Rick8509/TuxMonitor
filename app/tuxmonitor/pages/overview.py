@@ -4,7 +4,7 @@ from __future__ import annotations
 from gi.repository import Gtk, Pango
 
 from . import Page
-from ..util import COLORS, fmt_bytes, fmt_duration, fmt_rate, temp_color, usage_color
+from ..util import COLORS, battery_state, fmt_bytes, fmt_duration, fmt_rate, temp_color, usage_color
 from ..widgets import Chart, Ring, Series, StatGrid, card, card_header, flow_append, legend_dot, responsive_flow
 
 
@@ -207,7 +207,7 @@ class OverviewPage(Page):
         fv["net_total_up"].set_label(fmt_bytes(s.net_total_up))
         b = s.battery
         if b is not None:
-            state = "charging" if b.power_plugged else "on battery"
+            state = battery_state(b).lower() if b.power_plugged else "on battery"
             fv["battery"].set_label(f"{b.percent:.0f}% · {state}")
         else:
             fv["battery"].set_label("None")

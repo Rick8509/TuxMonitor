@@ -451,7 +451,7 @@ class ProcessesPage(Page):
         for group_title, entries in rows:
             group = Adw.PreferencesGroup(title=group_title)
             for title, value in entries:
-                row = Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(str(value) or "–"))
+                row = Adw.ActionRow(use_markup=False, title=title, subtitle=str(value) or "–")
                 row.add_css_class("property")
                 row.set_subtitle_selectable(True)
                 group.add(row)

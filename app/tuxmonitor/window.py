@@ -193,7 +193,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
             self.toast("Live updates paused — hover the charts to inspect them")
 
     def toast(self, text: str):
-        self.toasts.add_toast(Adw.Toast(title=text, timeout=3))
+        self.toasts.add_toast(Adw.Toast(use_markup=False, title=text, timeout=3))
 
     # ---------- navigation ----------
 

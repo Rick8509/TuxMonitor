@@ -25,6 +25,7 @@ SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "efivarfs", "fuse.snapfus
 CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "soc_thermal", "thinkpad", "acpitz")
 
 HISTORY_SIZE = 120
+POWER_SUPPLY = "/sys/class/power_supply"
 
 CLOCK_TICKS = os.sysconf("SC_CLK_TCK")
 # Process states in /proc/<pid>/stat, named like psutil names them.
@@ -62,6 +63,14 @@ class History(deque):
 
 
 @dataclass
+class Battery:
+    percent: float
+    secsleft: int
+    power_plugged: bool | None
+    status: str  # "Charging", "Discharging", "Not charging", "Full" or "Unknown"
+
+
+@dataclass
 class Snapshot:
     time: float = 0.0
     cpu: float = 0.0
@@ -88,7 +97,7 @@ class Snapshot:
     temps: dict[str, list] = field(default_factory=dict)
     cpu_temp: float | None = None
     fans: dict[str, list] = field(default_factory=dict)
-    battery: Any = None
+    battery: Battery | None = None
     procs: list[dict] | None = None
     nprocs: int = 0
     nthreads: int = 0
@@ -323,7 +332,7 @@ class Sampler(GObject.Object):
         s.temps = self._every("temps", 2, lambda: psutil.sensors_temperatures()) or {}
         s.cpu_temp = self._cpu_temp(s.temps)
         s.fans = self._every("fans", 3, lambda: psutil.sensors_fans()) or {}
-        s.battery = self._every("battery", 5, psutil.sensors_battery)
+        s.battery = self._every("battery", 5, self._battery)
         s.uptime = time.time() - self.boot_time
 
         if self.want_procs:
@@ -331,6 +340,24 @@ class Sampler(GObject.Object):
         else:
             s.nprocs = self._every("npids", 3, lambda: len(psutil.pids())) or 0
         return s
+
+    @staticmethod
+    def _battery() -> Battery | None:
+        b = psutil.sensors_battery()
+        if b is None:
+            return None
+        # psutil only says whether it's plugged in (and on some laptops not even
+        # that), so read what the same battery is doing.
+        try:
+            names = [n for n in os.listdir(POWER_SUPPLY) if n.startswith("BAT") or "battery" in n.lower()]
+            with open(f"{POWER_SUPPLY}/{min(names)}/status") as f:
+                status = f.read().strip()
+        except (OSError, ValueError):
+            status = "Unknown"
+        plugged = b.power_plugged
+        if plugged is None and status in ("Charging", "Not charging", "Full"):
+            plugged = True
+        return Battery(b.percent, b.secsleft, plugged, status)
 
     @staticmethod
     def _partitions() -> list[dict]:

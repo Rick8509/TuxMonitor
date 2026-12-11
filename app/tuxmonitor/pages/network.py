@@ -62,7 +62,7 @@ class NetworkPage(Page):
             self.update(self.sampler.latest)
 
     def _row(self, name):
-        row = Adw.ExpanderRow(title=name)
+        row = Adw.ExpanderRow(use_markup=False, title=name)
         icon = Gtk.Image.new_from_icon_name(
             "network-wireless-symbolic" if name.startswith(("wl", "wlan")) else "network-wired-symbolic")
         row.add_prefix(icon)

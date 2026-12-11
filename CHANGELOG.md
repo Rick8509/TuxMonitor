@@ -13,6 +13,9 @@ All notable changes to TuxMonitor are listed here.
 - Processes: ending or stopping a process can no longer reach a different one that got the same process ID after the first one exited.
 - Storage: USB drives show up on Fedora and Arch too.
 - `install.sh` asks for libadwaita 1.8, which the app needs (the keyboard shortcuts window crashed with 1.7). `./install.sh --extension-only` no longer asks for anything the widget doesn't use.
+- Sizes and speeds switch to the next unit in time: “1.0 MB” instead of “1000 kB”.
+- Names with `&` or `<` no longer turn up empty in messages and lists.
+- The battery says “Full” or “Not charging” when that's the case, instead of “Charging” whenever it's plugged in.
 
 ## 0.1.0 - 2026-12-04
 
