@@ -6,6 +6,7 @@ All notable changes to TuxMonitor are listed here.
 
 ### Fixed
 - Widget: the disk percentage now matches the app. Space that Linux reserves for itself no longer counts as used.
+- Sensors: the bar for an NVMe drive's “Sensor 1” is no longer always empty.
 
 ## 0.1.0 - 2026-12-04
 

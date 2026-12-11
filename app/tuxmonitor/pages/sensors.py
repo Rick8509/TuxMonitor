@@ -26,6 +26,15 @@ def chip_title(chip: str) -> str:
     return chip
 
 
+def limit(entry) -> float:
+    """The temperature at which a sensor's bar is full. Some drives report
+    a made-up limit (65,261.85 °C) when they have none; 100 °C stands in."""
+    for value in (entry.critical, entry.high):
+        if value and 0 < value <= 200:
+            return value
+    return 100.0
+
+
 class SensorsPage(Page):
     name = "sensors"
     title = "Sensors"
@@ -111,9 +120,7 @@ class SensorsPage(Page):
         for chip, entries in temps.items():
             for i, e in enumerate(entries):
                 bar, val = self._rows[(chip, i)]
-                crit = e.critical or e.high or 100
-                color = temp_color(e.current)
-                bar.set_segments([(e.current / crit if crit else 0, color)])
+                bar.set_segments([(e.current / limit(e), temp_color(e.current))])
                 val.set_label(f"{e.current:.0f} °C")
         self.empty.set_visible(not temps)
 
