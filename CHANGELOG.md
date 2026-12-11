@@ -4,6 +4,9 @@ All notable changes to TuxMonitor are listed here.
 
 ## Unreleased
 
+### Fixed
+- Widget: the disk percentage now matches the app. Space that Linux reserves for itself no longer counts as used.
+
 ## 0.1.0 - 2026-12-04
 
 The first version: a live system monitor in the GNOME top bar, with a full app one click away.

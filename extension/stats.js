@@ -134,15 +134,17 @@ export class StatsReader {
         return {read, write};
     }
 
+    // Counts like df and the app: the space Linux keeps for itself is neither
+    // used nor free.
     rootUsage() {
         try {
             const info = Gio.File.new_for_path('/').query_filesystem_info(
-                'filesystem::size,filesystem::free', null);
-            const size = info.get_attribute_uint64('filesystem::size');
+                'filesystem::used,filesystem::free', null);
+            const used = info.get_attribute_uint64('filesystem::used');
             const free = info.get_attribute_uint64('filesystem::free');
-            return {size, used: size - free, percent: size ? ((size - free) / size) * 100 : 0};
+            return {free, percent: used + free ? (used / (used + free)) * 100 : 0};
         } catch {
-            return {size: 0, used: 0, percent: 0};
+            return {free: 0, percent: 0};
         }
     }
 
