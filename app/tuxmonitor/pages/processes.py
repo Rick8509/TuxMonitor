@@ -10,6 +10,7 @@ import psutil
 from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango
 
 from . import Page
+from ..sampler import process_start
 from ..util import fmt_bytes, fmt_duration
 
 STATUS = {
@@ -34,11 +35,18 @@ class ProcItem(GObject.Object):
 
     FIELDS = ("pid", "name", "user", "cpu", "mem", "threads", "status")
     _shown: tuple = (None,) * len(FIELDS)
+    start = 0
+
+    @property
+    def key(self) -> tuple[int, int]:
+        """Names this process for sure, also when its PID is reused later."""
+        return self.props.pid, self.start
 
     def show(self, p: dict) -> None:
         """Show process ``p`` in this row, notifying only what changed.
         A plain copy of the values is compared first, as reading GObject
         properties for every row each second costs real CPU."""
+        self.start = p["start"]
         new = (p["pid"], p["name"], p["user"], round(p["cpu"], 1), float(p["mem"]), p["threads"], p["status"])
         old = self._shown
         if new == old:
@@ -107,7 +115,7 @@ class ProcessesPage(Page):
         self.icons = IconResolver()
         self._summary = ""
         self._procs: list[dict] = []
-        self._sel_pid: int | None = None
+        self._sel_key: tuple[int, int] | None = None
         self._sort_keys: dict[Gtk.ColumnViewColumn, tuple[str, bool]] = {}
 
         # ---- toolbar ----
@@ -300,7 +308,7 @@ class ProcessesPage(Page):
         selected = Gtk.INVALID_LIST_POSITION
         for i, p in enumerate(procs):
             self.store.get_item(i).show(p)
-            if p["pid"] == self._sel_pid:
+            if (p["pid"], p["start"]) == self._sel_key:
                 selected = i
         if self.selection.get_selected() != selected:
             self.selection.set_selected(selected)
@@ -313,7 +321,7 @@ class ProcessesPage(Page):
     def _on_selection(self, *_):
         item = self._selected()
         has = item is not None
-        self._sel_pid = item.props.pid if has else None
+        self._sel_key = item.key if has else None
         for b in (self.btn_details, self.btn_pause, self.btn_kill, self.btn_end):
             b.set_sensitive(has)
         if not has:
@@ -352,7 +360,7 @@ class ProcessesPage(Page):
         item = self._selected()
         if item:
             sig = signal.SIGCONT if item.props.status == "stopped" else signal.SIGSTOP
-            self._send(item.props.pid, item.props.name, sig)
+            self._send(item.key, item.props.name, sig)
 
     def _confirm(self, sig):
         item = self._selected()
@@ -360,7 +368,7 @@ class ProcessesPage(Page):
             return
         # The row may show another process by the time you answer, so keep
         # the one you picked.
-        pid, name = item.props.pid, item.props.name
+        key, name = item.key, item.props.name
         force = sig == signal.SIGKILL
         dialog = Adw.AlertDialog(
             heading=f"{'Kill' if force else 'End'} “{name}”?",
@@ -373,12 +381,21 @@ class ProcessesPage(Page):
         dialog.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
-        dialog.connect("response", lambda _d, r: r == "ok" and self._send(pid, name, sig))
+        dialog.connect("response", lambda _d, r: r == "ok" and self._send(key, name, sig))
         dialog.present(self.get_root())
 
-    def _send(self, pid, name, sig):
+    def _send(self, key, name, sig):
+        pid, start = key
         try:
-            os.kill(pid, sig)
+            # The handle stays with this process, so the signal can't reach
+            # another one that gets the same PID in the meantime.
+            handle = os.pidfd_open(pid)
+            try:
+                if process_start(pid) != start:
+                    raise ProcessLookupError
+                signal.pidfd_send_signal(handle, sig)
+            finally:
+                os.close(handle)
             verb = {signal.SIGTERM: "Ended", signal.SIGKILL: "Killed",
                     signal.SIGSTOP: "Stopped", signal.SIGCONT: "Resumed"}[sig]
             self.toast(f"{verb} {name} ({pid})")
@@ -386,9 +403,10 @@ class ProcessesPage(Page):
         except ProcessLookupError:
             self.toast(f"{name} has already exited")
         except PermissionError:
-            self._offer_admin(pid, name, sig)
+            self._offer_admin(key, name, sig)
 
-    def _offer_admin(self, pid, name, sig):
+    def _offer_admin(self, key, name, sig):
+        pid, start = key
         dialog = Adw.AlertDialog(
             heading="Permission Required",
             body=f"“{name}” belongs to another user. Retry with administrator rights?",
@@ -400,6 +418,9 @@ class ProcessesPage(Page):
 
         def on_response(_d, response):
             if response != "admin":
+                return
+            if process_start(pid) != start:
+                self.toast(f"{name} has already exited")
                 return
             try:
                 kill = Gio.Subprocess.new(["pkexec", "kill", f"-{int(sig)}", str(pid)], Gio.SubprocessFlags.NONE)
@@ -415,8 +436,11 @@ class ProcessesPage(Page):
         item = self._selected()
         if item is None:
             return
+        pid, start = item.key
         try:
-            proc = psutil.Process(item.props.pid)
+            if process_start(pid) != start:
+                raise psutil.NoSuchProcess(pid)
+            proc = psutil.Process(pid)
             with proc.oneshot():
                 rows = self._details(proc)
         except psutil.NoSuchProcess:

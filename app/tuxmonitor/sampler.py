@@ -36,6 +36,17 @@ def is_virtual_iface(name: str) -> bool:
     return bool(VIRTUAL_IFACE.match(name))
 
 
+def process_start(pid: int) -> int | None:
+    """When process ``pid`` started, or None if there is none. Linux reuses
+    process IDs; the ID and the start time together name one process."""
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as f:
+            stat = f.read()
+        return int(stat[stat.rfind(b")") + 2:].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 class History(deque):
     def __init__(self, size: int = HISTORY_SIZE):
         super().__init__(maxlen=size)
@@ -374,7 +385,7 @@ class Sampler(GObject.Object):
                 comm = stat[stat.find(b"(") + 1:end].decode(errors="replace")
                 fields = stat[end + 2:].split()
                 used = int(fields[11]) + int(fields[12])  # user + system CPU ticks
-                start = int(fields[19])  # start time; tells a reused PID apart
+                start = int(fields[19])  # see process_start()
                 threads = int(fields[17])
             except (OSError, ValueError, IndexError):  # gone meanwhile
                 continue
@@ -387,6 +398,7 @@ class Sampler(GObject.Object):
             ticks[pid] = (start, used)
             procs.append({
                 "pid": pid,
+                "start": start,
                 "name": names[key],
                 "user": self._user(uid),
                 "cpu": max(0.0, cpu),

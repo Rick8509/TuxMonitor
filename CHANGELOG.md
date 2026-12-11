@@ -10,6 +10,7 @@ All notable changes to TuxMonitor are listed here.
 - Pause: the sidebar says “Paused” instead of “Live”, and Processes fills in when you open it while paused.
 - Processes: the stop button turns into a continue button right after you stop a process, and back again when you continue it.
 - The app remembers the open page, window size and refresh rate after you log out or shut down, not only after you quit it.
+- Processes: ending or stopping a process can no longer reach a different one that got the same process ID after the first one exited.
 
 ## 0.1.0 - 2026-12-04
 
