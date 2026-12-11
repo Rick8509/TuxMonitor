@@ -187,6 +187,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.sampler.set_paused(paused)
         btn.set_icon_name("media-playback-start-symbolic" if paused else "media-playback-pause-symbolic")
         self._update_title()
+        self._update_footer()
         if paused:
             self.toast("Live updates paused — hover the charts to inspect them")
 
@@ -228,6 +229,9 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
             self.sampler.want_procs = True
             self.sampler.request_now()
         self.sampler.want_procs = want
+        latest = self.sampler.latest
+        if want and self.sampler.paused and latest and latest.procs is None:
+            self.sampler.refresh_procs()
 
     def _on_suspended(self, *_):
         self._sync_procs()
@@ -239,6 +243,10 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.window_title.set_title(page.title)
         sub = "Paused" if self.sampler.paused else page.subtitle()
         self.window_title.set_subtitle(sub)
+
+    def _update_footer(self):
+        self.live_label.set_label("○ Paused" if self.sampler.paused
+                                  else f"● Live · every {self.sampler.interval:g}s")
 
     # ---------- updates ----------
 
@@ -252,7 +260,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         v["storage"].set_label(f"{root['percent']:.0f}%" if root else "")
         v["network"].set_label(f"↓{fmt_rate(snap.net_down).replace(' ', '')}" if snap.net_down >= 1000 else "")
         v["sensors"].set_label(f"{snap.cpu_temp:.0f}°" if snap.cpu_temp is not None else "")
-        self.live_label.set_label(f"● Live · every {self.sampler.interval:g}s")
+        self._update_footer()
 
         if not self.get_visible() or self.is_suspended():
             return

@@ -78,6 +78,11 @@ class Snapshot:
     nthreads: int = 0
     uptime: float = 0.0
 
+    def set_procs(self, procs: list[dict]) -> None:
+        self.procs = procs
+        self.nprocs = len(procs)
+        self.nthreads = sum(p["threads"] or 0 for p in procs)
+
 
 class Sampler(GObject.Object):
     __gtype_name__ = "TuxMonitorSampler"
@@ -88,6 +93,7 @@ class Sampler(GObject.Object):
         self.interval = interval
         self.paused = False
         self.want_procs = False
+        self._procs_asked = False
         self.ncpu = psutil.cpu_count() or 1
         self.hist: dict[str, History] = {}
         self.latest: Snapshot | None = None
@@ -132,6 +138,12 @@ class Sampler(GObject.Object):
     def request_now(self) -> None:
         self._wake.set()
 
+    def refresh_procs(self) -> None:
+        """Read the process list again now, even while paused. Everything
+        else stays frozen."""
+        self._procs_asked = True
+        self._wake.set()
+
     def history(self, key: str) -> History:
         h = self.hist.get(key)
         if h is None:
@@ -145,10 +157,15 @@ class Sampler(GObject.Object):
         self._stop.wait(0.3)
         while not self._stop.is_set():
             if self.paused:
-                self._wake.wait()
-                self._wake.clear()
+                if self._procs_asked:
+                    self._procs_asked = False
+                    self._list_while_paused()
+                else:
+                    self._wake.wait()
+                    self._wake.clear()
                 continue
             started = time.monotonic()
+            self._procs_asked = False
             try:
                 snap = self._sample()
                 GLib.idle_add(self._deliver, snap)
@@ -181,6 +198,21 @@ class Sampler(GObject.Object):
             h(f"if_down:{name}").append(d["down"])
             h(f"if_up:{name}").append(d["up"])
         self.emit("updated", snap)
+        return False
+
+    def _list_while_paused(self) -> None:
+        try:
+            # CPU use is the difference between two readings.
+            self._processes(time.monotonic())
+            self._stop.wait(0.5)
+            GLib.idle_add(self._deliver_procs, self._processes(time.monotonic()))
+        except Exception as exc:  # never let the thread die
+            print(f"tuxmonitor: could not list processes: {exc}")
+
+    def _deliver_procs(self, procs: list[dict]) -> bool:
+        if self.paused and self.latest:
+            self.latest.set_procs(procs)
+            self.emit("updated", self.latest)
         return False
 
     def _rate(self, key: str, value: float, now: float) -> float:
@@ -279,9 +311,7 @@ class Sampler(GObject.Object):
         s.uptime = time.time() - self.boot_time
 
         if self.want_procs:
-            s.procs = self._processes(now)
-            s.nprocs = len(s.procs)
-            s.nthreads = sum(p["threads"] or 0 for p in s.procs)
+            s.set_procs(self._processes(now))
         else:
             s.nprocs = self._every("npids", 3, lambda: len(psutil.pids())) or 0
         return s

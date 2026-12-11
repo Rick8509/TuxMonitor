@@ -326,7 +326,11 @@ class ProcessesPage(Page):
         except (psutil.Error, OSError):
             cmd = item.props.name
         self.sel_sub.set_label(cmd)
-        stopped = item.props.status == "stopped"
+        self._update_pause_button()
+
+    def _update_pause_button(self):
+        item = self._selected()
+        stopped = item is not None and item.props.status == "stopped"
         self.btn_pause.set_icon_name("media-playback-start-symbolic" if stopped else "media-playback-pause-symbolic")
 
     def subtitle(self) -> str:
@@ -339,6 +343,7 @@ class ProcessesPage(Page):
             return
         self._procs = s.procs
         self._refresh()
+        self._update_pause_button()
         self._summary = f"{s.nprocs} processes · {s.nthreads:,} threads"
 
     # ---------- actions ----------
@@ -377,7 +382,7 @@ class ProcessesPage(Page):
             verb = {signal.SIGTERM: "Ended", signal.SIGKILL: "Killed",
                     signal.SIGSTOP: "Stopped", signal.SIGCONT: "Resumed"}[sig]
             self.toast(f"{verb} {name} ({pid})")
-            self.sampler.request_now()
+            self.sampler.refresh_procs()
         except ProcessLookupError:
             self.toast(f"{name} has already exited")
         except PermissionError:
@@ -397,9 +402,11 @@ class ProcessesPage(Page):
             if response != "admin":
                 return
             try:
-                Gio.Subprocess.new(["pkexec", "kill", f"-{int(sig)}", str(pid)], Gio.SubprocessFlags.NONE)
+                kill = Gio.Subprocess.new(["pkexec", "kill", f"-{int(sig)}", str(pid)], Gio.SubprocessFlags.NONE)
             except GLib.Error as e:
                 self.toast(f"Could not run pkexec: {e.message}")
+                return
+            kill.wait_async(None, lambda *_: self.sampler.refresh_procs())
 
         dialog.connect("response", on_response)
         dialog.present(self.get_root())
