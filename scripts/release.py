@@ -13,6 +13,8 @@
       Print the changelog notes for VERSION.
   scripts/release.py current
       Print the current version.
+  scripts/release.py test-version
+      Print a version for a test build (make test-build).
 
 In GitHub Actions, prepare and check also write version= to $GITHUB_OUTPUT.
 """
@@ -22,6 +24,7 @@ import argparse
 import datetime
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -68,6 +71,27 @@ def next_version(current: str, bump: str) -> str:
     if parse_version(bump) < (major, minor, patch):
         raise ReleaseError(f"{bump} is older than the current version {current}")
     return bump
+
+
+def test_version(current: str, released: bool, now: datetime.datetime) -> str:
+    """0.1.0 → 0.1.1~test.20261231.235959. Linux packages sort "~" before
+    everything, so a test build replaces the last release and older test
+    builds, and the next release replaces it."""
+    base = next_version(current, "patch") if released else current
+    return f"{base}~test.{now:%Y%m%d.%H%M%S}"
+
+
+def is_released(version: str, root: Path) -> bool:
+    """Whether the version has a tag on GitHub, or in this copy when offline."""
+    tag = f"refs/tags/v{version}"
+    for cmd in (["git", "ls-remote", "--exit-code", "--tags", "origin", tag],
+                ["git", "show-ref", "--verify", "--quiet", tag]):
+        try:
+            if subprocess.run(cmd, cwd=root, capture_output=True, timeout=15).returncode == 0:
+                return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return False
 
 
 # ---------------------------------------------------------------- changelog
@@ -220,6 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     n = sub.add_parser("notes", help="print the changelog notes for a version")
     n.add_argument("version")
     sub.add_parser("current", help="print the current version")
+    sub.add_parser("test-version", help="print a version for a test build")
     args = parser.parse_args(argv)
 
     try:
@@ -240,6 +265,9 @@ def main(argv: list[str] | None = None) -> int:
             if not notes:
                 raise ReleaseError(f"CHANGELOG.md has no notes for {args.version}")
             print(notes)
+        elif args.command == "test-version":
+            current = check(ROOT)
+            print(test_version(current, is_released(current, ROOT), datetime.datetime.now()))
         else:
             print(versions()[APP])
     except ReleaseError as e:

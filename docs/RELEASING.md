@@ -46,7 +46,18 @@ To update your own computer, install the new `.deb` from the release.
 | **keep** | 0.1.0 → 0.1.0 | The very first release, or after closing a release pull request without merging it |
 | exact version | 1.0.0 | When you want a specific number (must not be lower than the current one) |
 
-Versions are always `X.Y.Z`. Pre-release versions like `1.0.0-beta.1` aren't used, because Linux package managers would sort them in the wrong order. To try a version before releasing it, build the packages yourself (`make packages`, see [CONTRIBUTING.md](../CONTRIBUTING.md)).
+Versions are always `X.Y.Z`. Pre-release versions like `1.0.0-beta.1` aren't used, because Linux package managers would sort them in the wrong order. To try the code before releasing it, make a test build (below).
+
+### Trying the code before a release
+
+`make test-build` builds a `.deb` of the current code in `dist/`, with a version such as `0.1.1~test.20261212.020509` (the date and time of the build).
+
+1. Install it with `sudo apt install ./dist/<file>`.
+2. Close TuxMonitor and open it again for the new app. Log out and back in for the new widget.
+
+It replaces the installed TuxMonitor, and any newer test build or the next release replaces it. To see which one you have: `tuxmonitor --version`, or the **System** page. To go back to the last release, install its `.deb` with `sudo apt install --allow-downgrades ./<file>`.
+
+Don't use `./install.sh` on a computer that has the `.deb`: its copy in your home folder hides the installed one.
 
 ## The widget on extensions.gnome.org
 
@@ -73,7 +84,7 @@ Good to know:
 - [ ] The checks on `dev` are green (the badge in the README, or **Actions → Checks**).
 - [ ] `CHANGELOG.md` has a line under `## Unreleased` for each change people will notice.
 - [ ] If the look changed: new pictures in `docs/screenshots/` (they appear in the README and in software centres), without your computer's name or your own processes.
-- [ ] For bigger releases: `make packages`, install the `.deb` on your computer and try it.
+- [ ] For bigger releases: `make test-build`, install the `.deb` on your computer and try it.
 
 ## When something goes wrong
 
