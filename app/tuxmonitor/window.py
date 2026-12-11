@@ -133,7 +133,8 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.add_breakpoint(narrow)
 
         self._install_actions()
-        self.connect("close-request", self._on_close)
+        for prop in ("default-width", "default-height", "maximized"):
+            self.connect(f"notify::{prop}", self.remember_size)
         # Minimized or otherwise out of sight: GNOME suspends the window.
         self.connect("notify::suspended", self._on_suspended)
         sampler.connect("updated", self._on_update)
@@ -214,7 +215,9 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         page = self.pages[name]
         self.stack.set_visible_child_name(name)
         self.content_page.set_title(page.title)
-        self.config["page"] = name
+        if self.config.get("page") != name:
+            self.config["page"] = name
+            self.get_application().save_soon()
         self._sync_procs()
         if self.sampler.latest:
             page.update(self.sampler.latest)
@@ -268,9 +271,10 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         page.update(snap)
         self._update_title()
 
-    def _on_close(self, *_):
+    def remember_size(self, *_):
+        size = {"maximized": self.is_maximized()}
         if not self.is_maximized():
-            w, h = self.get_default_size()
-            self.config["width"], self.config["height"] = w, h
-        self.config["maximized"] = self.is_maximized()
-        return False
+            size["width"], size["height"] = self.get_default_size()
+        if any(self.config.get(k) != v for k, v in size.items()):
+            self.config.update(size)
+            self.get_application().save_soon()

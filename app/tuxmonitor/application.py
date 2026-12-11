@@ -32,8 +32,9 @@ def load_config() -> dict:
 def save_config(cfg: dict) -> None:
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        CONFIG_FILE.write_text(json.dumps(cfg, indent=2))
-    except OSError as e:
+        # Replaces the file in one step, so being ended halfway can't leave half a file.
+        GLib.file_set_contents(str(CONFIG_FILE), json.dumps(cfg, indent=2).encode())
+    except (OSError, GLib.Error) as e:
         print(f"tuxmonitor: could not save settings: {e}", file=sys.stderr)
 
 
@@ -44,6 +45,7 @@ class TuxMonitorApplication(Adw.Application):
         self.config = load_config()
         self.sampler: Sampler | None = None
         self.window = None
+        self._save_id = 0
         self.add_main_option("page", ord("p"), GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
                              "Open a page: overview, processes, cpu, memory, storage, network, sensors, system",
                              "PAGE")
@@ -111,11 +113,24 @@ class TuxMonitorApplication(Adw.Application):
 
     def do_shutdown(self):
         if self.window is not None:
-            self.window._on_close()
+            self.window.remember_size()
         if self.sampler:
             self.sampler.stop()
         save_config(self.config)
         Adw.Application.do_shutdown(self)
+
+    # ---------- settings ----------
+
+    def save_soon(self):
+        """Save the settings within a second of a change. Logging out or
+        shutting down ends the app without calling do_shutdown."""
+        if not self._save_id:
+            self._save_id = GLib.timeout_add(1000, self._save_now)
+
+    def _save_now(self):
+        self._save_id = 0
+        save_config(self.config)
+        return GLib.SOURCE_REMOVE
 
     # ---------- actions ----------
 
@@ -123,6 +138,7 @@ class TuxMonitorApplication(Adw.Application):
         action.set_state(value)
         seconds = float(value.get_string())
         self.config["interval"] = seconds
+        self.save_soon()
         self.sampler.set_interval(seconds)
 
     def _on_about(self, *_):
