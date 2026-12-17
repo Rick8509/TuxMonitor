@@ -432,10 +432,12 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this.menu.box.add_style_class_name('tuxmonitor-menu');
         const H = this._hist;
 
-        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'tuxmonitor-menu-item'});
+        // A section, not a menu item: GNOME greys out the text in menu items
+        // that can't be clicked.
+        const section = new PopupMenu.PopupMenuSection();
         const root = new St.BoxLayout({orientation: VERTICAL, style_class: 'tuxmonitor-root', x_expand: true});
-        item.add_child(root);
-        this.menu.addMenuItem(item);
+        section.actor.add_child(root);
+        this.menu.addMenuItem(section);
 
         // Header
         const header = new St.BoxLayout({style_class: 'tuxmonitor-header'});

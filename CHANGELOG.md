@@ -4,6 +4,9 @@ All notable changes to TuxMonitor are listed here.
 
 ## Unreleased
 
+### Fixed
+- Dropdown: the text is no longer greyed out, in the dark and the light theme.
+
 ## 0.1.1 - 2026-12-17
 
 ### Fixed

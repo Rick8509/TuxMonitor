@@ -48,8 +48,6 @@
 .tuxmonitor-net-value { font-weight: 700; font-feature-settings: "tnum"; margin-left: 14px; }
 
 .tuxmonitor-menu { min-width: 420px; }
-.tuxmonitor-menu-item { padding: 0; }
-.tuxmonitor-menu-item:hover, .tuxmonitor-menu-item:active { background-color: transparent; }
 .tuxmonitor-root { spacing: 10px; padding: 6px 4px 2px 4px; }
 
 .tuxmonitor-header { padding: 2px 6px 4px 6px; spacing: 8px; }
