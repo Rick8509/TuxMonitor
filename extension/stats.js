@@ -45,6 +45,7 @@ export class StatsReader {
         this._prevDisk = null;
         this._prevProcs = new Map();
         this._prevProcTime = 0;
+        this._topProcs = [];
         this._tempPath = undefined;
         this.ncpu = GLib.get_num_processors();
         this.cpuModel = this._readCpuModel();
@@ -208,6 +209,10 @@ export class StatsReader {
     topProcesses(limit = 5) {
         const now = GLib.get_monotonic_time() / 1e6;
         const dt = this._prevProcTime ? now - this._prevProcTime : 0;
+        // CPU time is counted in steps of 10 ms: two readings this close
+        // together would only give random numbers.
+        if (this._prevProcTime && dt < 0.2)
+            return this._topProcs;
         const pageSize = 4096;
         const hz = 100;
         const next = new Map();
@@ -240,12 +245,14 @@ export class StatsReader {
         this._prevProcs = next;
         this._prevProcTime = now;
         rows.sort((a, b) => b.cpu - a.cpu || b.rss - a.rss);
-        return rows.slice(0, limit);
+        this._topProcs = rows.slice(0, limit);
+        return this._topProcs;
     }
 
     resetProcesses() {
         this._prevProcs = new Map();
         this._prevProcTime = 0;
+        this._topProcs = [];
     }
 }
 

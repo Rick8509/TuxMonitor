@@ -293,6 +293,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._settings = ext.getSettings();
         this._stats = new StatsReader();
         this._timer = 0;
+        this._firstProcsTimer = 0;
         this._ticks = 0;
         this._lastTime = 0;
         this._root = this._stats.rootUsage();
@@ -374,10 +375,19 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             this);
 
         this.menu.connect('open-state-changed', (_m, open) => {
+            this._stopFirstProcsTimer();
             if (open) {
                 this._stats.resetProcesses();
                 this._root = this._stats.rootUsage();
                 this._updateMenu();
+                // CPU use is the difference between two readings. Take the
+                // second one soon, not at the next refresh.
+                this._firstProcsTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                    this._firstProcsTimer = 0;
+                    this._updateProcs();
+                    return GLib.SOURCE_REMOVE;
+                });
+                GLib.Source.set_name_by_id(this._firstProcsTimer, '[tuxmonitor] first process list');
             }
         });
 
@@ -728,18 +738,29 @@ class TuxMonitorIndicator extends PanelMenu.Button {
                 card.graph.queue_repaint();
         }
 
-        if (this._procSection.visible) {
-            const top = s.topProcesses(5);
-            this._procRows.forEach((r, i) => {
-                const p = top[i];
-                r.row.opacity = p ? 255 : 0;
-                if (!p)
-                    return;
-                r.name.text = p.name;
-                r.cpu.text = `${p.cpu.toFixed(1)}%`;
-                r.mem.text = formatBytes(p.rss, 0);
-                r.bar.width = Math.max(2, Math.round(Math.min(100, p.cpu) / 100 * 48));
-            });
+        this._updateProcs();
+    }
+
+    _updateProcs() {
+        if (!this._procSection.visible)
+            return;
+        const top = this._stats.topProcesses(5);
+        this._procRows.forEach((r, i) => {
+            const p = top[i];
+            r.row.opacity = p ? 255 : 0;
+            if (!p)
+                return;
+            r.name.text = p.name;
+            r.cpu.text = `${p.cpu.toFixed(1)}%`;
+            r.mem.text = formatBytes(p.rss, 0);
+            r.bar.width = Math.max(2, Math.round(Math.min(100, p.cpu) / 100 * 48));
+        });
+    }
+
+    _stopFirstProcsTimer() {
+        if (this._firstProcsTimer) {
+            GLib.source_remove(this._firstProcsTimer);
+            this._firstProcsTimer = 0;
         }
     }
 
@@ -787,6 +808,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             GLib.source_remove(this._timer);
             this._timer = 0;
         }
+        this._stopFirstProcsTimer();
         this._settings.disconnectObject(this);
         super._onDestroy();
     }
