@@ -692,7 +692,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             formatDuration(s.uptime()),
             s.loadAvg().map(v => v.toFixed(2)).join('  '));
 
-        if (this._temp !== null) {
+        // The rings already include the temperature.
+        if (this._temp !== null && !this._ringsBox.visible) {
             this._tempChip.visible = true;
             this._tempChip.text = `${Math.round(this._temp)} °C`;
             this._tempChip.style = `color: ${tempColor(this._temp)};`;

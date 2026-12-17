@@ -7,6 +7,7 @@ All notable changes to TuxMonitor are listed here.
 ### Fixed
 - Dropdown: the text is no longer greyed out, in the dark and the light theme.
 - Dropdown: “Top processes” fills in right away instead of staying empty until the next refresh.
+- Dropdown: with the rings, the temperature is shown once instead of twice.
 
 ## 0.1.1 - 2026-12-17
 
