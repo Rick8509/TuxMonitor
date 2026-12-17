@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for scripts/release.py. Run with `make check` or `python3 -m unittest discover scripts`."""
+import datetime
 import shutil
 import sys
 import tempfile
@@ -32,6 +33,11 @@ class NextVersion(unittest.TestCase):
         self.assertEqual(release.next_version("1.2.3", "major"), "2.0.0")
         self.assertEqual(release.next_version("1.2.3", "keep"), "1.2.3")
         self.assertEqual(release.next_version("1.2.3", "1.10.0"), "1.10.0")
+
+    def test_test_builds(self):
+        now = datetime.datetime(2026, 12, 12, 2, 5, 9)
+        self.assertEqual(release.test_version("0.1.0", True, now), "0.1.1~test.20261212.020509")
+        self.assertEqual(release.test_version("0.1.1", False, now), "0.1.1~test.20261212.020509")
 
     def test_refuses_older_or_malformed(self):
         for bad in ("1.2.2", "0.9.9", "1.2", "v1.2.4", "next"):

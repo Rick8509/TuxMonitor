@@ -139,7 +139,7 @@ class SystemPage(Page):
         for group_title, entries in self.info:
             group = Adw.PreferencesGroup(title=group_title)
             for title, value in entries:
-                row = Adw.ActionRow(title=title, subtitle=value or "–")
+                row = Adw.ActionRow(use_markup=False, title=title, subtitle=value or "–")
                 row.add_css_class("property")
                 row.set_subtitle_selectable(True)
                 group.add(row)

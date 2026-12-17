@@ -4,7 +4,7 @@ from __future__ import annotations
 from gi.repository import Adw, Gtk
 
 from . import Page
-from ..util import COLORS, fmt_duration, temp_color
+from ..util import COLORS, battery_state, fmt_duration, temp_color
 from ..widgets import (Chart, MasonryLayout, Ring, SegmentBar, Series, card, card_header, flow_append,
                        responsive_flow)
 
@@ -24,6 +24,15 @@ def chip_title(chip: str) -> str:
         if chip.startswith(key):
             return value
     return chip
+
+
+def limit(entry) -> float:
+    """The temperature at which a sensor's bar is full. Some drives report
+    a made-up limit (65,261.85 °C) when they have none; 100 °C stands in."""
+    for value in (entry.critical, entry.high):
+        if value and 0 < value <= 200:
+            return value
+    return 100.0
 
 
 class SensorsPage(Page):
@@ -111,9 +120,7 @@ class SensorsPage(Page):
         for chip, entries in temps.items():
             for i, e in enumerate(entries):
                 bar, val = self._rows[(chip, i)]
-                crit = e.critical or e.high or 100
-                color = temp_color(e.current)
-                bar.set_segments([(e.current / crit if crit else 0, color)])
+                bar.set_segments([(e.current / limit(e), temp_color(e.current))])
                 val.set_label(f"{e.current:.0f} °C")
         self.empty.set_visible(not temps)
 
@@ -123,7 +130,7 @@ class SensorsPage(Page):
         if b is not None:
             color = COLORS["bad"] if b.percent < 15 else COLORS["warn"] if b.percent < 30 else COLORS["good"]
             self.batt_ring.set_color(color)
-            state = "Charging" if b.power_plugged else "Discharging"
+            state = battery_state(b)
             self.batt_ring.set_value(b.percent / 100, f"{b.percent:.0f}%", state.lower())
             self.batt_value.set_label(state)
             if b.power_plugged:
@@ -142,7 +149,7 @@ class SensorsPage(Page):
                 key = f"{chip}:{i}"
                 row = self._fan_rows.get(key)
                 if row is None:
-                    row = Adw.ActionRow(title=f.label or f"Fan {i + 1}", subtitle=chip_title(chip))
+                    row = Adw.ActionRow(use_markup=False, title=f.label or f"Fan {i + 1}", subtitle=chip_title(chip))
                     row.add_prefix(Gtk.Image.new_from_icon_name("weather-windy-symbolic"))
                     lbl = Gtk.Label()
                     lbl.add_css_class("numeric")

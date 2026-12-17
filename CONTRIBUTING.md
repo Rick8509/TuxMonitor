@@ -83,7 +83,7 @@ make check        # JavaScript syntax, settings schema, metadata, Python syntax,
                   # app store file, the release tool's tests, and that every file has the same version
 ```
 
-GitHub also builds the `.deb` and `.rpm`, installs each one on a clean Ubuntu and Fedora, starts the app and removes it again (the **Packages** check). To build them yourself: `make packages` (the `.rpm` needs `sudo apt install rpm`); they end up in `dist/`.
+GitHub also builds the `.deb` and `.rpm`, installs each one on a clean Ubuntu and Fedora, starts the app and removes it again (the **Packages** check). To build them yourself: `make packages` (the `.rpm` needs `sudo apt install rpm`); they end up in `dist/`. To try your changes as an installed package, use `make test-build`, which gives the `.deb` its own version (see [docs/RELEASING.md](docs/RELEASING.md#trying-the-code-before-a-release)).
 
 ## Making a change
 

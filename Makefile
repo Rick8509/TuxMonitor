@@ -1,6 +1,6 @@
 UUID := tuxmonitor@rick8509.github.io
 
-.PHONY: install uninstall run check check-widget check-app packages zip clean
+.PHONY: install uninstall run check check-widget check-app packages test-build zip clean
 
 install:          ## Install app + extension for the current user
 	./install.sh
@@ -33,6 +33,9 @@ check-app:        ## App and installer: Python syntax, shell scripts, desktop fi
 
 packages:         ## Build the .deb, the .rpm (needs rpmbuild) and the widget's .zip into dist/
 	packaging/build.sh
+
+test-build:       ## Build a .deb of the current code to try on this computer, with its own version
+	VERSION="$$(python3 scripts/release.py test-version)" packaging/build.sh deb
 
 zip:              ## Build only the widget's .zip for extensions.gnome.org
 	packaging/build.sh zip

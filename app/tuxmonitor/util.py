@@ -29,12 +29,11 @@ def fmt_bytes(n: float, decimals: int = 1) -> str:
     units = ["B", "kB", "MB", "GB", "TB", "PB"]
     v = float(n)
     i = 0
-    while abs(v) >= 1000 and i < len(units) - 1:
+    # The limits are where rounding would show "1000" or "100.0".
+    while v >= 999.5 and i < len(units) - 1:
         v /= 1000
         i += 1
-    if i == 0:
-        return f"{int(v)} B"
-    return f"{v:.0f} {units[i]}" if v >= 100 else f"{v:.{decimals}f} {units[i]}"
+    return f"{v:.0f} {units[i]}" if i == 0 or v >= 99.95 else f"{v:.{decimals}f} {units[i]}"
 
 
 def fmt_rate(n: float) -> str:
@@ -63,6 +62,16 @@ def fmt_freq(mhz: float | None) -> str:
     if not mhz:
         return "–"
     return f"{mhz / 1000:.2f} GHz" if mhz >= 1000 else f"{mhz:.0f} MHz"
+
+
+def battery_state(b) -> str:
+    """What the battery is doing, as Linux reports it. "Not charging" is
+    plugged in without charging, for example at a charge limit."""
+    if b.power_plugged is False:
+        return "Discharging"
+    if b.status in ("Charging", "Discharging", "Not charging", "Full"):
+        return b.status
+    return "Plugged in" if b.power_plugged else "Unknown"
 
 
 def temp_color(t: float | None) -> str:

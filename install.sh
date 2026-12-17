@@ -28,6 +28,10 @@ esac
 check_deps() {
   bold "Checking dependencies"
   command -v python3 >/dev/null || die "python3 is required"
+  if [ "$do_app" = 0 ]; then
+    ok "Python found (the widget needs nothing else)"
+    return
+  fi
   local missing=0
   python3 - <<'PY' || missing=1
 import sys
@@ -36,7 +40,7 @@ try:
     gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
     from gi.repository import Gtk, Adw
     assert (Gtk.get_major_version(), Gtk.get_minor_version()) >= (4, 14), "GTK 4.14+ required"
-    assert (Adw.get_major_version(), Adw.get_minor_version()) >= (1, 7), "libadwaita 1.7+ required"
+    assert (Adw.get_major_version(), Adw.get_minor_version()) >= (1, 8), "libadwaita 1.8+ required"
     import psutil
 except Exception as e:
     print(f"    missing: {e}", file=sys.stderr)
@@ -47,6 +51,7 @@ PY
     echo "      Ubuntu/Debian: sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-psutil"
     echo "      Fedora:        sudo dnf install python3-gobject gtk4 libadwaita python3-psutil"
     echo "      Arch:          sudo pacman -S python-gobject gtk4 libadwaita python-psutil"
+    echo "    If your Linux only has older versions, you can still install the widget: ./install.sh --extension-only"
     exit 1
   fi
   ok "Python, GTK 4, libadwaita and psutil found"

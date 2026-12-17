@@ -4,6 +4,21 @@ All notable changes to TuxMonitor are listed here.
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-17
+
+### Fixed
+- The disk percentage is now the same in the widget and the app. The widget no longer counts the space Linux reserves for itself as used, and the app rounds disk and memory percentages correctly.
+- Sensors: the bar for an NVMe drive's “Sensor 1” is no longer always empty.
+- Pause: the sidebar says “Paused” instead of “Live”, and Processes fills in when you open it while paused.
+- Processes: the stop button turns into a continue button right after you stop a process, and back again when you continue it.
+- The app remembers the open page, window size and refresh rate after you log out or shut down, not only after you quit it.
+- Processes: ending or stopping a process can no longer reach a different one that got the same process ID after the first one exited.
+- Storage: USB drives show up on Fedora and Arch too.
+- `install.sh` asks for libadwaita 1.8, which the app needs (the keyboard shortcuts window crashed with 1.7). `./install.sh --extension-only` no longer asks for anything the widget doesn't use.
+- Sizes and speeds switch to the next unit in time: “1.0 MB” instead of “1000 kB”.
+- Names with `&` or `<` no longer turn up empty in messages and lists.
+- The battery says “Full” or “Not charging” when that's the case, instead of “Charging” whenever it's plugged in.
+
 ## 0.1.0 - 2026-12-04
 
 The first version: a live system monitor in the GNOME top bar, with a full app one click away.

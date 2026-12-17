@@ -696,7 +696,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             R.memory.set(this._mem.percent / 100, `${Math.round(this._mem.percent)}%`,
                 `${formatBytes(this._mem.used, 1)} / ${formatBytes(this._mem.total, 0)}`);
             R.disk.set(this._root.percent / 100, `${Math.round(this._root.percent)}%`,
-                _('%s free').format(formatBytes(this._root.size - this._root.used, 0)));
+                _('%s free').format(formatBytes(this._root.free, 0)));
             if (this._temp !== null) {
                 R.temp.set(Math.min(1, this._temp / 100), `${Math.round(this._temp)}°`, _('CPU'),
                     rgbOf(tempColor(this._temp)));

@@ -134,15 +134,17 @@ export class StatsReader {
         return {read, write};
     }
 
+    // Counts like df and the app: the space Linux keeps for itself is neither
+    // used nor free.
     rootUsage() {
         try {
             const info = Gio.File.new_for_path('/').query_filesystem_info(
-                'filesystem::size,filesystem::free', null);
-            const size = info.get_attribute_uint64('filesystem::size');
+                'filesystem::used,filesystem::free', null);
+            const used = info.get_attribute_uint64('filesystem::used');
             const free = info.get_attribute_uint64('filesystem::free');
-            return {size, used: size - free, percent: size ? ((size - free) / size) * 100 : 0};
+            return {free, percent: used + free ? (used / (used + free)) * 100 : 0};
         } catch {
-            return {size: 0, used: 0, percent: 0};
+            return {free: 0, percent: 0};
         }
     }
 
@@ -251,11 +253,12 @@ export function formatBytes(bytes, decimals = 1) {
     const units = ['B', 'kB', 'MB', 'GB', 'TB'];
     let i = 0;
     let v = bytes;
-    while (v >= 1000 && i < units.length - 1) {
+    // The limits are where rounding would show "1000" or "100.0".
+    while (v >= 999.5 && i < units.length - 1) {
         v /= 1000;
         i++;
     }
-    return `${v.toFixed(i === 0 ? 0 : v >= 100 ? 0 : decimals)} ${units[i]}`;
+    return `${v.toFixed(i === 0 || v >= 99.95 ? 0 : decimals)} ${units[i]}`;
 }
 
 export function formatRate(bytes) {
@@ -267,11 +270,11 @@ export function formatRateCompact(bytes) {
     const units = ['B', 'K', 'M', 'G'];
     let i = 0;
     let v = bytes;
-    while (v >= 1000 && i < units.length - 1) {
+    while (v >= 999.5 && i < units.length - 1) {
         v /= 1000;
         i++;
     }
-    return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)}${units[i]}`;
+    return `${v >= 9.95 || i === 0 ? Math.round(v) : v.toFixed(1)}${units[i]}`;
 }
 
 export function formatDuration(seconds) {

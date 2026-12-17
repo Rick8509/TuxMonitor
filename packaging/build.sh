@@ -11,7 +11,8 @@
 #   packaging/build.sh deb zip      only some of them
 #
 # The packages install the app and the widget for everyone on the computer.
-# VERSION=1.2.3 packaging/build.sh uses another version than the one in the code.
+# VERSION=1.2.3 packaging/build.sh uses another version than the one in the code,
+# for the packages and for the app and the widget inside them.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,6 +27,10 @@ trap 'rm -rf "$WORK"' EXIT
 # The widget's files that go to users.
 WIDGET_FILES=(metadata.json extension.js prefs.js stats.js stylesheet.css icons)
 
+# Writes VERSION into the copied app ($1) and widget ($1), so they show what was built.
+set_app_version() { sed -i "s/^__version__ = .*/__version__ = \"$VERSION\"/" "$1/__init__.py"; }
+set_widget_version() { sed -i "s/\"version-name\": \"[^\"]*\"/\"version-name\": \"$VERSION\"/" "$1/metadata.json"; }
+
 # Puts the files every package installs under $1/usr.
 stage() {
   local usr="$1/usr"
@@ -38,6 +43,8 @@ stage() {
   install -Dm644 "$ROOT/data/$APP_ID.metainfo.xml" "$usr/share/metainfo/$APP_ID.metainfo.xml"
   mkdir -p "$usr/share/gnome-shell/extensions/$UUID"
   (cd "$ROOT/extension" && cp -r "${WIDGET_FILES[@]}" "$usr/share/gnome-shell/extensions/$UUID/")
+  set_app_version "$usr/share/tuxmonitor/tuxmonitor"
+  set_widget_version "$usr/share/gnome-shell/extensions/$UUID"
   # The system compiles the widget's settings from here (dpkg and rpm do it by themselves).
   install -Dm644 "$ROOT/extension/schemas/$SCHEMA.gschema.xml" "$usr/share/glib-2.0/schemas/$SCHEMA.gschema.xml"
   chmod -R u=rwX,go=rX "$1"
@@ -73,6 +80,7 @@ build_zip() {
   local dir="$WORK/zip"
   mkdir -p "$dir/schemas"
   (cd "$ROOT/extension" && cp -r "${WIDGET_FILES[@]}" "$dir/")
+  set_widget_version "$dir"
   cp "$ROOT/extension/schemas/$SCHEMA.gschema.xml" "$dir/schemas/"
   glib-compile-schemas --strict "$dir/schemas"
   rm -f "$OUT/$UUID.shell-extension.zip"

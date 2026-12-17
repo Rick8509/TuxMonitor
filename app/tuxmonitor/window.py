@@ -133,7 +133,8 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.add_breakpoint(narrow)
 
         self._install_actions()
-        self.connect("close-request", self._on_close)
+        for prop in ("default-width", "default-height", "maximized"):
+            self.connect(f"notify::{prop}", self.remember_size)
         # Minimized or otherwise out of sight: GNOME suspends the window.
         self.connect("notify::suspended", self._on_suspended)
         sampler.connect("updated", self._on_update)
@@ -187,11 +188,12 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.sampler.set_paused(paused)
         btn.set_icon_name("media-playback-start-symbolic" if paused else "media-playback-pause-symbolic")
         self._update_title()
+        self._update_footer()
         if paused:
             self.toast("Live updates paused — hover the charts to inspect them")
 
     def toast(self, text: str):
-        self.toasts.add_toast(Adw.Toast(title=text, timeout=3))
+        self.toasts.add_toast(Adw.Toast(use_markup=False, title=text, timeout=3))
 
     # ---------- navigation ----------
 
@@ -213,7 +215,9 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         page = self.pages[name]
         self.stack.set_visible_child_name(name)
         self.content_page.set_title(page.title)
-        self.config["page"] = name
+        if self.config.get("page") != name:
+            self.config["page"] = name
+            self.get_application().save_soon()
         self._sync_procs()
         if self.sampler.latest:
             page.update(self.sampler.latest)
@@ -228,6 +232,9 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
             self.sampler.want_procs = True
             self.sampler.request_now()
         self.sampler.want_procs = want
+        latest = self.sampler.latest
+        if want and self.sampler.paused and latest and latest.procs is None:
+            self.sampler.refresh_procs()
 
     def _on_suspended(self, *_):
         self._sync_procs()
@@ -239,6 +246,10 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.window_title.set_title(page.title)
         sub = "Paused" if self.sampler.paused else page.subtitle()
         self.window_title.set_subtitle(sub)
+
+    def _update_footer(self):
+        self.live_label.set_label("○ Paused" if self.sampler.paused
+                                  else f"● Live · every {self.sampler.interval:g}s")
 
     # ---------- updates ----------
 
@@ -252,7 +263,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         v["storage"].set_label(f"{root['percent']:.0f}%" if root else "")
         v["network"].set_label(f"↓{fmt_rate(snap.net_down).replace(' ', '')}" if snap.net_down >= 1000 else "")
         v["sensors"].set_label(f"{snap.cpu_temp:.0f}°" if snap.cpu_temp is not None else "")
-        self.live_label.set_label(f"● Live · every {self.sampler.interval:g}s")
+        self._update_footer()
 
         if not self.get_visible() or self.is_suspended():
             return
@@ -260,9 +271,10 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         page.update(snap)
         self._update_title()
 
-    def _on_close(self, *_):
+    def remember_size(self, *_):
+        size = {"maximized": self.is_maximized()}
         if not self.is_maximized():
-            w, h = self.get_default_size()
-            self.config["width"], self.config["height"] = w, h
-        self.config["maximized"] = self.is_maximized()
-        return False
+            size["width"], size["height"] = self.get_default_size()
+        if any(self.config.get(k) != v for k, v in size.items()):
+            self.config.update(size)
+            self.get_application().save_soon()

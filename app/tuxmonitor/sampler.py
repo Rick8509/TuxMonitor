@@ -25,6 +25,7 @@ SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "efivarfs", "fuse.snapfus
 CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "soc_thermal", "thinkpad", "acpitz")
 
 HISTORY_SIZE = 120
+POWER_SUPPLY = "/sys/class/power_supply"
 
 CLOCK_TICKS = os.sysconf("SC_CLK_TCK")
 # Process states in /proc/<pid>/stat, named like psutil names them.
@@ -36,6 +37,28 @@ def is_virtual_iface(name: str) -> bool:
     return bool(VIRTUAL_IFACE.match(name))
 
 
+def percent(part: float, whole: float) -> float:
+    """The exact share. psutil's own percentages are already rounded to 0.1,
+    and rounding them again turns 18.51% into 18%, where the widget says 19%."""
+    return part / whole * 100 if whole else 0.0
+
+
+def is_system_mount(path: str) -> bool:
+    # USB drives are in /run/media on Fedora and Arch (in /media on Ubuntu).
+    return path.startswith(("/snap", "/var/snap", "/run/")) and not path.startswith("/run/media/")
+
+
+def process_start(pid: int) -> int | None:
+    """When process ``pid`` started, or None if there is none. Linux reuses
+    process IDs; the ID and the start time together name one process."""
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as f:
+            stat = f.read()
+        return int(stat[stat.rfind(b")") + 2:].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 class History(deque):
     def __init__(self, size: int = HISTORY_SIZE):
         super().__init__(maxlen=size)
@@ -43,6 +66,14 @@ class History(deque):
     @property
     def last(self) -> float:
         return self[-1] if self else 0.0
+
+
+@dataclass
+class Battery:
+    percent: float
+    secsleft: int
+    power_plugged: bool | None
+    status: str  # "Charging", "Discharging", "Not charging", "Full" or "Unknown"
 
 
 @dataclass
@@ -72,11 +103,16 @@ class Snapshot:
     temps: dict[str, list] = field(default_factory=dict)
     cpu_temp: float | None = None
     fans: dict[str, list] = field(default_factory=dict)
-    battery: Any = None
+    battery: Battery | None = None
     procs: list[dict] | None = None
     nprocs: int = 0
     nthreads: int = 0
     uptime: float = 0.0
+
+    def set_procs(self, procs: list[dict]) -> None:
+        self.procs = procs
+        self.nprocs = len(procs)
+        self.nthreads = sum(p["threads"] or 0 for p in procs)
 
 
 class Sampler(GObject.Object):
@@ -88,6 +124,7 @@ class Sampler(GObject.Object):
         self.interval = interval
         self.paused = False
         self.want_procs = False
+        self._procs_asked = False
         self.ncpu = psutil.cpu_count() or 1
         self.hist: dict[str, History] = {}
         self.latest: Snapshot | None = None
@@ -132,6 +169,12 @@ class Sampler(GObject.Object):
     def request_now(self) -> None:
         self._wake.set()
 
+    def refresh_procs(self) -> None:
+        """Read the process list again now, even while paused. Everything
+        else stays frozen."""
+        self._procs_asked = True
+        self._wake.set()
+
     def history(self, key: str) -> History:
         h = self.hist.get(key)
         if h is None:
@@ -145,10 +188,15 @@ class Sampler(GObject.Object):
         self._stop.wait(0.3)
         while not self._stop.is_set():
             if self.paused:
-                self._wake.wait()
-                self._wake.clear()
+                if self._procs_asked:
+                    self._procs_asked = False
+                    self._list_while_paused()
+                else:
+                    self._wake.wait()
+                    self._wake.clear()
                 continue
             started = time.monotonic()
+            self._procs_asked = False
             try:
                 snap = self._sample()
                 GLib.idle_add(self._deliver, snap)
@@ -181,6 +229,21 @@ class Sampler(GObject.Object):
             h(f"if_down:{name}").append(d["down"])
             h(f"if_up:{name}").append(d["up"])
         self.emit("updated", snap)
+        return False
+
+    def _list_while_paused(self) -> None:
+        try:
+            # CPU use is the difference between two readings.
+            self._processes(time.monotonic())
+            self._stop.wait(0.5)
+            GLib.idle_add(self._deliver_procs, self._processes(time.monotonic()))
+        except Exception as exc:  # never let the thread die
+            print(f"tuxmonitor: could not list processes: {exc}")
+
+    def _deliver_procs(self, procs: list[dict]) -> bool:
+        if self.paused and self.latest:
+            self.latest.set_procs(procs)
+            self.emit("updated", self.latest)
         return False
 
     def _rate(self, key: str, value: float, now: float) -> float:
@@ -229,7 +292,8 @@ class Sampler(GObject.Object):
         s.intr_rate = self._rate("intr", st.interrupts, now)
 
         # Memory
-        s.mem = psutil.virtual_memory()
+        mem = psutil.virtual_memory()
+        s.mem = mem._replace(percent=percent(mem.total - mem.available, mem.total))
         s.swap = psutil.swap_memory()
 
         # Network
@@ -275,24 +339,39 @@ class Sampler(GObject.Object):
         s.temps = self._every("temps", 2, lambda: psutil.sensors_temperatures()) or {}
         s.cpu_temp = self._cpu_temp(s.temps)
         s.fans = self._every("fans", 3, lambda: psutil.sensors_fans()) or {}
-        s.battery = self._every("battery", 5, psutil.sensors_battery)
+        s.battery = self._every("battery", 5, self._battery)
         s.uptime = time.time() - self.boot_time
 
         if self.want_procs:
-            s.procs = self._processes(now)
-            s.nprocs = len(s.procs)
-            s.nthreads = sum(p["threads"] or 0 for p in s.procs)
+            s.set_procs(self._processes(now))
         else:
             s.nprocs = self._every("npids", 3, lambda: len(psutil.pids())) or 0
         return s
+
+    @staticmethod
+    def _battery() -> Battery | None:
+        b = psutil.sensors_battery()
+        if b is None:
+            return None
+        # psutil only says whether it's plugged in (and on some laptops not even
+        # that), so read what the same battery is doing.
+        try:
+            names = [n for n in os.listdir(POWER_SUPPLY) if n.startswith("BAT") or "battery" in n.lower()]
+            with open(f"{POWER_SUPPLY}/{min(names)}/status") as f:
+                status = f.read().strip()
+        except (OSError, ValueError):
+            status = "Unknown"
+        plugged = b.power_plugged
+        if plugged is None and status in ("Charging", "Not charging", "Full"):
+            plugged = True
+        return Battery(b.percent, b.secsleft, plugged, status)
 
     @staticmethod
     def _partitions() -> list[dict]:
         out, seen = [], set()
         for p in psutil.disk_partitions(all=False):
             if (p.fstype in SKIP_FS or p.device.startswith("/dev/loop")
-                    or p.mountpoint.startswith(("/snap", "/var/snap", "/run/"))
-                    or p.device in seen):
+                    or is_system_mount(p.mountpoint) or p.device in seen):
                 continue
             seen.add(p.device)
             try:
@@ -300,7 +379,8 @@ class Sampler(GObject.Object):
             except (PermissionError, OSError):
                 continue
             out.append({"device": p.device, "mount": p.mountpoint, "fstype": p.fstype,
-                        "total": u.total, "used": u.used, "free": u.free, "percent": u.percent})
+                        "total": u.total, "used": u.used, "free": u.free,
+                        "percent": percent(u.used, u.used + u.free)})
         out.sort(key=lambda d: (d["mount"] != "/", d["mount"]))
         return out
 
@@ -344,7 +424,7 @@ class Sampler(GObject.Object):
                 comm = stat[stat.find(b"(") + 1:end].decode(errors="replace")
                 fields = stat[end + 2:].split()
                 used = int(fields[11]) + int(fields[12])  # user + system CPU ticks
-                start = int(fields[19])  # start time; tells a reused PID apart
+                start = int(fields[19])  # see process_start()
                 threads = int(fields[17])
             except (OSError, ValueError, IndexError):  # gone meanwhile
                 continue
@@ -357,6 +437,7 @@ class Sampler(GObject.Object):
             ticks[pid] = (start, used)
             procs.append({
                 "pid": pid,
+                "start": start,
                 "name": names[key],
                 "user": self._user(uid),
                 "cpu": max(0.0, cpu),
