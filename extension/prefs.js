@@ -74,7 +74,7 @@ export default class TuxMonitorPreferences extends ExtensionPreferences {
 
         const indexRow = new Adw.SpinRow({
             title: _('Order'),
-            subtitle: _('Index inside the section (0 = first, -1 = last)'),
+            subtitle: _('Index inside the section (0 = first, -1 = last). On the left, Activities stays first.'),
             adjustment: new Gtk.Adjustment({lower: -1, upper: 20, step_increment: 1}),
         });
         settings.bind('panel-index', indexRow, 'value', Gio.SettingsBindFlags.DEFAULT);

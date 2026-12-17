@@ -10,6 +10,7 @@ All notable changes to TuxMonitor are listed here.
 - Dropdown: with the rings, the temperature is shown once instead of twice.
 - Dropdown: the Network and Disk cards line up in the line graph view.
 - Top bar: the icons next to the widget no longer move when a value gets longer.
+- Top bar: with the position set to Left, the widget comes after the Activities button instead of before it.
 
 ## 0.1.1 - 2026-12-17
 

@@ -875,7 +875,11 @@ export default class TuxMonitorExtension extends Extension {
                 this._indicator = null;
         });
         const position = this._settings.get_string('panel-position');
-        const index = this._settings.get_int('panel-index');
+        let index = this._settings.get_int('panel-index');
+        // On the left, the Activities button stays first.
+        const activities = Main.panel.statusArea.activities?.container;
+        if (position === 'left' && index >= 0 && activities?.get_parent() === Main.panel._leftBox)
+            index += Main.panel._leftBox.get_children().indexOf(activities) + 1;
         Main.panel.addToStatusArea(this.uuid, this._indicator, index, position);
     }
 
