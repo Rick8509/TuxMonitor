@@ -37,6 +37,12 @@ def is_virtual_iface(name: str) -> bool:
     return bool(VIRTUAL_IFACE.match(name))
 
 
+def percent(part: float, whole: float) -> float:
+    """The exact share. psutil's own percentages are already rounded to 0.1,
+    and rounding them again turns 18.51% into 18%, where the widget says 19%."""
+    return part / whole * 100 if whole else 0.0
+
+
 def is_system_mount(path: str) -> bool:
     # USB drives are in /run/media on Fedora and Arch (in /media on Ubuntu).
     return path.startswith(("/snap", "/var/snap", "/run/")) and not path.startswith("/run/media/")
@@ -286,7 +292,8 @@ class Sampler(GObject.Object):
         s.intr_rate = self._rate("intr", st.interrupts, now)
 
         # Memory
-        s.mem = psutil.virtual_memory()
+        mem = psutil.virtual_memory()
+        s.mem = mem._replace(percent=percent(mem.total - mem.available, mem.total))
         s.swap = psutil.swap_memory()
 
         # Network
@@ -372,7 +379,8 @@ class Sampler(GObject.Object):
             except (PermissionError, OSError):
                 continue
             out.append({"device": p.device, "mount": p.mountpoint, "fstype": p.fstype,
-                        "total": u.total, "used": u.used, "free": u.free, "percent": u.percent})
+                        "total": u.total, "used": u.used, "free": u.free,
+                        "percent": percent(u.used, u.used + u.free)})
         out.sort(key=lambda d: (d["mount"] != "/", d["mount"]))
         return out
 
