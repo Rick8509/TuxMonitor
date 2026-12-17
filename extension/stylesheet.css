@@ -82,6 +82,8 @@
   margin-top: 4px;
   font-feature-settings: "tnum";
 }
+.tuxmonitor-card-line { spacing: 0.2em; }
+.tuxmonitor-card-arrow { icon-size: 0.8em; }
 .tuxmonitor-card-graph { height: 42px; margin: 6px 0 4px 0; }
 .tuxmonitor-card-subtitle { font-size: 0.82em; color: rgba(127, 127, 127, 1); font-feature-settings: "tnum"; }
 

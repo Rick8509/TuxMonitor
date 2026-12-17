@@ -241,7 +241,7 @@ class TuxMonitorRingTile extends St.Button {
 
 const GlanceCard = GObject.registerClass(
 class TuxMonitorGlanceCard extends St.Button {
-    _init({title, gicon, color, series, max = null, minMax = 1}) {
+    _init({title, gicon, color, series, max = null, minMax = 1, valueIcon = null, subtitleIcon = null}) {
         super._init({
             style_class: 'tuxmonitor-card',
             x_expand: true,
@@ -264,8 +264,8 @@ class TuxMonitorGlanceCard extends St.Button {
         }));
         box.add_child(header);
 
-        this.value = new St.Label({text: '–', style_class: 'tuxmonitor-card-value'});
-        box.add_child(this.value);
+        this.value = new St.Label({text: '–'});
+        box.add_child(this._line('tuxmonitor-card-value', this.value, valueIcon));
 
         this.graph = new Sparkline({
             series, max, minMax,
@@ -275,9 +275,20 @@ class TuxMonitorGlanceCard extends St.Button {
         });
         box.add_child(this.graph);
 
-        this.subtitle = new St.Label({text: ' ', style_class: 'tuxmonitor-card-subtitle'});
+        this.subtitle = new St.Label({text: ' '});
         this.subtitle.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        box.add_child(this.subtitle);
+        box.add_child(this._line('tuxmonitor-card-subtitle', this.subtitle, subtitleIcon));
+    }
+
+    // A line of text with an optional picture before it. An arrow typed as
+    // text makes the line taller in fonts that don't have one, and the card
+    // no longer lines up with the one next to it.
+    _line(styleClass, label, gicon) {
+        const line = new St.BoxLayout({style_class: `tuxmonitor-card-line ${styleClass}`});
+        if (gicon)
+            line.add_child(new St.Icon({gicon, style_class: 'tuxmonitor-card-arrow', y_align: Clutter.ActorAlign.CENTER}));
+        line.add_child(label);
+        return line;
     }
 });
 
@@ -336,6 +347,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             storage: icon('tuxmonitor-storage'),
             sensors: icon('tuxmonitor-sensors'),
             pulse: icon('tuxmonitor-pulse'),
+            down: icon('tuxmonitor-down'),
+            up: icon('tuxmonitor-up'),
         };
 
         this._hist = {
@@ -473,7 +486,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             network: new GlanceCard({
                 title: _('Network'), gicon: this._icons.network, color: COLORS.down,
                 series: [{history: H.down, color: COLORS.down}, {history: H.up, color: COLORS.up}],
-                minMax: 50_000,
+                minMax: 50_000, valueIcon: this._icons.down, subtitleIcon: this._icons.up,
             }),
             disk: new GlanceCard({
                 title: _('Disk'), gicon: this._icons.storage, color: COLORS.read,
@@ -728,8 +741,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         c.memory.value.text = `${Math.round(this._mem.percent)}%`;
         c.memory.subtitle.text = _('%s of %s').format(formatBytes(this._mem.used), formatBytes(this._mem.total));
 
-        c.network.value.text = `↓ ${formatRate(this._net.down)}`;
-        c.network.subtitle.text = `↑ ${formatRate(this._net.up)}`;
+        c.network.value.text = formatRate(this._net.down);
+        c.network.subtitle.text = formatRate(this._net.up);
 
         c.disk.value.text = `${Math.round(this._root.percent)}%`;
         c.disk.subtitle.text = `R ${formatRate(this._disk.read)} · W ${formatRate(this._disk.write)}`;
