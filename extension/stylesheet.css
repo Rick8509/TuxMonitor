@@ -16,9 +16,7 @@
   font-weight: 600;
   font-feature-settings: "tnum";
 }
-.tuxmonitor-w-pct { min-width: 2.3em; }
-.tuxmonitor-w-temp { min-width: 2em; }
-.tuxmonitor-w-net { min-width: 6.4em; font-size: 0.82em; }
+.tuxmonitor-panel-label-small { font-size: 0.82em; }
 
 /* ---------- dropdown ---------- */
 .tuxmonitor-root-section { spacing: 10px; }

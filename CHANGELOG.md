@@ -9,6 +9,7 @@ All notable changes to TuxMonitor are listed here.
 - Dropdown: “Top processes” fills in right away instead of staying empty until the next refresh.
 - Dropdown: with the rings, the temperature is shown once instead of twice.
 - Dropdown: the Network and Disk cards line up in the line graph view.
+- Top bar: the icons next to the widget no longer move when a value gets longer.
 
 ## 0.1.1 - 2026-12-17
 

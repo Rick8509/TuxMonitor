@@ -127,7 +127,7 @@ class TuxMonitorSparkline extends St.DrawingArea {
 
 const PanelItem = GObject.registerClass(
 class TuxMonitorPanelItem extends St.BoxLayout {
-    _init({gicon, color, series = [], max = null, minMax = 1, labelWidthClass = ''}) {
+    _init({gicon, color, widest, series = [], max = null, minMax = 1, labelClass = ''}) {
         super._init({style_class: 'tuxmonitor-panel-item', y_align: Clutter.ActorAlign.CENTER});
         this.icon = new St.Icon({
             gicon,
@@ -144,12 +144,30 @@ class TuxMonitorPanelItem extends St.BoxLayout {
         this.hasGraph = series.length > 0;
         this.label = new St.Label({
             text: '–',
-            style_class: `tuxmonitor-panel-label ${labelWidthClass}`,
+            style_class: `tuxmonitor-panel-label ${labelClass}`,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this._widest = widest;
+        this._minWidth = 0;
+        // "After", so the label already has its new font.
+        this.label.connect_after('style-changed', () => this._reserveWidth());
         this.add_child(this.icon);
         this.add_child(this.graph);
         this.add_child(this.label);
+    }
+
+    // Keeps room for the widest value, so the rest of the top bar doesn't
+    // move when a number gets longer. How much that is depends on the font.
+    _reserveWidth() {
+        const layout = this.label.clutter_text.get_layout().copy();
+        layout.set_width(-1);
+        layout.set_text(this._widest, -1);
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const width = Math.ceil(layout.get_pixel_size()[0] / scale);
+        if (width !== this._minWidth) {
+            this._minWidth = width;
+            this.label.style = `min-width: ${width}px;`;
+        }
     }
 
     configure(showIcon, showGraph) {
@@ -419,26 +437,26 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             cpu: new PanelItem({
                 gicon: this._icons.cpu, color: COLORS.cpu,
                 series: [{history: P.cpu, color: COLORS.cpu}], max: 100,
-                labelWidthClass: 'tuxmonitor-w-pct',
+                widest: '100%',
             }),
             memory: new PanelItem({
                 gicon: this._icons.memory, color: COLORS.memory,
                 series: [{history: P.memory, color: COLORS.memory}], max: 100,
-                labelWidthClass: 'tuxmonitor-w-pct',
+                widest: '100%',
             }),
             network: new PanelItem({
                 gicon: this._icons.network, color: COLORS.down,
                 series: [{history: P.down, color: COLORS.down}, {history: P.up, color: COLORS.up}],
-                minMax: 20_000, labelWidthClass: 'tuxmonitor-w-net',
+                minMax: 20_000, widest: '↓999M ↑999M', labelClass: 'tuxmonitor-panel-label-small',
             }),
             disk: new PanelItem({
                 gicon: this._icons.storage, color: COLORS.read,
                 series: [{history: P.read, color: COLORS.read}, {history: P.write, color: COLORS.write}],
-                minMax: 100_000, labelWidthClass: 'tuxmonitor-w-net',
+                minMax: 100_000, widest: 'R999M W999M', labelClass: 'tuxmonitor-panel-label-small',
             }),
             temp: new PanelItem({
                 gicon: this._icons.sensors, color: COLORS.temp,
-                labelWidthClass: 'tuxmonitor-w-temp',
+                widest: '100°',
             }),
         };
         for (const item of Object.values(this._items))
