@@ -78,6 +78,13 @@ levelbar.thin-level.level-memory > trough > block:not(.empty) { background-color
   opacity: 0.55;
   font-feature-settings: "tnum";
 }
+/* A new version is out (the sidebar's bottom) */
+.update-card {
+  margin: 8px 12px 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: alpha(@accent_bg_color, 0.14);
+}
 .live-footer {
   margin: 10px 18px 14px 18px;
   font-size: 0.82em;

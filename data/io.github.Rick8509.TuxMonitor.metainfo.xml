@@ -36,8 +36,9 @@
       <li>System information you can copy for bug reports</li>
       <li>Point at any chart for exact values, or pause to look closer</li>
       <li>Light and dark look, and keyboard shortcuts</li>
+      <li>Tells you when a new version is out</li>
     </ul>
-    <p>TuxMonitor doesn't send anything over the internet.</p>
+    <p>The only thing TuxMonitor asks the internet is whether a new version is out, once a day, and you can turn that off.</p>
   </description>
 
   <launchable type="desktop-id">io.github.Rick8509.TuxMonitor.desktop</launchable>

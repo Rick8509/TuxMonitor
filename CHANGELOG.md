@@ -11,6 +11,7 @@ All notable changes to TuxMonitor are listed here.
 - Top bar: alerts when the CPU stays hot (90 °C for 30 seconds, on at first) or busy (90% for a minute, off at first). Change the limits or turn them off in the widget's settings. An alert names the busiest program, and clicking it opens the app's Sensors or CPU page.
 - Processes: grouped by app at first, like GNOME's Resources app does: all of a browser's processes are one row, with their CPU, memory and threads added up. Open a row to see its processes. Your own helpers are under Background, other users' and the system's under System. On an app's row, End and Kill end the whole app after asking, and Pause stops all its processes. The Apps and Processes buttons switch between grouped and one row per process, and TuxMonitor remembers your choice.
 - Processes: typing while the list has the keyboard searches.
+- The app tells you when a new version is out. Once a day it asks GitHub which TuxMonitor release is the latest; only that question is sent. A card at the bottom of the sidebar shows a newer version, with Get It (its release page) and ✕ (hide it until the next version). The main menu has Check Now, and Check Once a Day to turn it off.
 
 ### Fixed
 - Closing the app could skip saving its settings and the window size.
