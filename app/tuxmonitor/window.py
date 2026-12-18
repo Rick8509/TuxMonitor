@@ -280,4 +280,8 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
             size["width"], size["height"] = self.get_default_size()
         if any(self.config.get(k) != v for k, v in size.items()):
             self.config.update(size)
-            self.get_application().save_soon()
+            # While the app shuts down, the window has left it already. The
+            # app saves everything then anyway.
+            app = self.get_application()
+            if app is not None:
+                app.save_soon()

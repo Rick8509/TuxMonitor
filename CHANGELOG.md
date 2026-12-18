@@ -10,6 +10,9 @@ All notable changes to TuxMonitor are listed here.
 - Sensors: battery health, what the battery holds now compared with when it was new, plus charge cycles, power, the charge limit (on laptops that have one) and the battery's model.
 - Top bar: alerts when the CPU stays hot (90 °C for 30 seconds, on at first) or busy (90% for a minute, off at first). Change the limits or turn them off in the widget's settings. An alert names the busiest program, and clicking it opens the app's Sensors or CPU page.
 
+### Fixed
+- Closing the app could skip saving its settings and the window size.
+
 ## 0.1.2 - 2026-12-18
 
 ### Fixed
