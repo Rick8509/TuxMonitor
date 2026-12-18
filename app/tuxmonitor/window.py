@@ -37,7 +37,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         # ---- pages ----
         self.pages = {
             "overview": OverviewPage(sampler, self.show_page),
-            "processes": ProcessesPage(sampler, self.toast),
+            "processes": ProcessesPage(sampler, self.toast, config),
             "cpu": CpuPage(sampler),
             "memory": MemoryPage(sampler),
             "gpu": GpuPage(sampler),
@@ -130,8 +130,8 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 500sp"))
         narrow.add_setter(self.split, "collapsed", True)
         narrow.add_setter(self.pages["processes"].actions, "orientation", Gtk.Orientation.VERTICAL)
-        narrow.connect("apply", lambda *_: self.add_css_class("narrow"))
-        narrow.connect("unapply", lambda *_: self.remove_css_class("narrow"))
+        narrow.connect("apply", lambda *_: self._set_narrow(True))
+        narrow.connect("unapply", lambda *_: self._set_narrow(False))
         self.add_breakpoint(narrow)
 
         self._install_actions()
@@ -141,6 +141,13 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.connect("notify::suspended", self._on_suspended)
         sampler.connect("updated", self._on_update)
         self.show_page(config.get("page", "overview"))
+
+    def _set_narrow(self, narrow: bool) -> None:
+        if narrow:
+            self.add_css_class("narrow")
+        else:
+            self.remove_css_class("narrow")
+        self.pages["processes"].set_narrow(narrow)
 
     # ---------- actions ----------
 

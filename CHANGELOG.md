@@ -9,6 +9,8 @@ All notable changes to TuxMonitor are listed here.
 - Top bar: a “GPU usage” switch in the widget's settings (off at first), and GPU in the dropdown, as a ring or a line graph, on computers with AMD or Intel graphics.
 - Sensors: battery health, what the battery holds now compared with when it was new, plus charge cycles, power, the charge limit (on laptops that have one) and the battery's model.
 - Top bar: alerts when the CPU stays hot (90 °C for 30 seconds, on at first) or busy (90% for a minute, off at first). Change the limits or turn them off in the widget's settings. An alert names the busiest program, and clicking it opens the app's Sensors or CPU page.
+- Processes: grouped by app at first, like GNOME's Resources app does: all of a browser's processes are one row, with their CPU, memory and threads added up. Open a row to see its processes. Your own helpers are under Background, other users' and the system's under System. On an app's row, End and Kill end the whole app after asking, and Pause stops all its processes. The Apps and Processes buttons switch between grouped and one row per process, and TuxMonitor remembers your choice.
+- Processes: typing while the list has the keyboard searches.
 
 ### Fixed
 - Closing the app could skip saving its settings and the window size.

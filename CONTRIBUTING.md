@@ -61,6 +61,7 @@ app/tuxmonitor/         The app (Python, GTK 4 + libadwaita)
   sampler.py              collects the numbers in the background (psutil)
   gpu.py                  reads graphics chips (AMD, Intel) from /sys
   battery.py              reads the battery, and how worn it is, from /sys
+  apps.py                 which app each process belongs to, for the grouped process list
   window.py               the window, sidebar and navigation
   widgets.py              charts, rings and bars, drawn with GTK's snapshot API
   pages/                  one file per page: overview, processes, cpu, memory, gpu, storage, network, sensors, system

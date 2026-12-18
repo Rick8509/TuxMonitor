@@ -465,6 +465,7 @@ class Sampler(GObject.Object):
                 used = int(fields[11]) + int(fields[12])  # user + system CPU ticks
                 start = int(fields[19])  # see process_start()
                 threads = int(fields[17])
+                ppid = int(fields[1])
                 kernel = bool(int(fields[6]) & PF_KTHREAD)
             except (OSError, ValueError, IndexError):  # gone meanwhile
                 continue
@@ -478,6 +479,7 @@ class Sampler(GObject.Object):
             ticks[pid] = (start, used)
             procs.append({
                 "pid": pid,
+                "ppid": ppid,
                 "start": start,
                 "name": names[key],
                 "user": self._user(uid),

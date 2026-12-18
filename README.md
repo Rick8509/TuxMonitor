@@ -39,7 +39,7 @@ TuxMonitor comes in two parts that work together:
 
 ### The app
 - **Overview**: rings for CPU, memory, disk and temperature, live charts and the top processes
-- **Processes**: sort, search, and show all processes or only yours; end, kill, stop and continue them (asks for your password when needed); double-click one for details like its command line, open files and connections
+- **Processes**: grouped by app (all of a browser's processes as one row, with their CPU and memory added up), or one row per process; sort, search, and show all processes or only yours; end, kill, stop and continue a process or a whole app (asks for your password when needed); double-click a process for details like its command line, open files and connections
 - **CPU**: total and kernel load, frequency, load average, context switches and a tile per thread
 - **Memory**: what your memory is used for, swap, history and the biggest users
 - **GPU**: how busy your graphics are, video memory, clock, temperature and power (AMD and Intel graphics)
@@ -136,8 +136,8 @@ This installs TuxMonitor in your home folder (`~/.local`), so no admin password 
 | Go to a page | `Ctrl+1` … `Ctrl+9` |
 | Search processes | `Ctrl+F` |
 | Pause or continue live updates | `Ctrl+P` |
-| End the selected process | `Delete` |
-| Process details | `Enter` |
+| End the selected process or app | `Delete` |
+| Process details, or open an app's row | `Enter` |
 | Show all shortcuts | `Ctrl+?` |
 | Quit | `Ctrl+Q` |
 </details>
