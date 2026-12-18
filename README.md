@@ -56,7 +56,7 @@ TuxMonitor comes in two parts that work together:
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/cpu.png" alt="The CPU page with load, frequency and a tile per thread"><br><sub><b>CPU</b>: load, frequency and a tile per thread</sub></td>
-    <td width="50%"><img src="docs/screenshots/sensors.png" alt="The Sensors page with temperatures and the battery"><br><sub><b>Sensors</b>: temperatures, fans and battery</sub></td>
+    <td width="50%"><img src="docs/screenshots/sensors.png" alt="The Sensors page with temperatures and the battery's health"><br><sub><b>Sensors</b>: temperatures, fans and battery health</sub></td>
   </tr>
   <tr>
     <td colspan="2" align="center"><img src="docs/screenshots/dropdown.png" alt="The dropdown under the top bar widget, with usage rings, network speed and the busiest processes" width="420"><br><sub><b>The dropdown</b>: usage rings, network speed and the busiest processes</sub></td>
