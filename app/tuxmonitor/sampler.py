@@ -28,6 +28,8 @@ HISTORY_SIZE = 120
 POWER_SUPPLY = "/sys/class/power_supply"
 
 CLOCK_TICKS = os.sysconf("SC_CLK_TCK")
+PF_KTHREAD = 0x00200000  # in the flags of /proc/<pid>/stat
+SNAP_UNIT = re.compile(r"^snap\.([^.]+)\.([^.]+?)(?:-[0-9a-f-]{36})?\.(?:scope|service)$")
 # Process states in /proc/<pid>/stat, named like psutil names them.
 STATES = {"R": "running", "S": "sleeping", "D": "disk-sleep", "T": "stopped", "t": "tracing-stop",
           "Z": "zombie", "X": "dead", "x": "dead", "I": "idle", "P": "parked", "W": "waking", "K": "wake-kill"}
@@ -46,6 +48,38 @@ def percent(part: float, whole: float) -> float:
 def is_system_mount(path: str) -> bool:
     # USB drives are in /run/media on Fedora and Arch (in /media on Ubuntu).
     return path.startswith(("/snap", "/var/snap", "/run/")) and not path.startswith("/run/media/")
+
+
+def app_of_unit(unit: str) -> str:
+    """The app ID in the name of a process group, or "". GNOME and Flatpak
+    start every app in its own group, named like
+    app-gnome-org.gnome.Nautilus-1234.scope, and the processes the app
+    starts stay in it."""
+    snap = SNAP_UNIT.match(unit)
+    if snap:
+        return f"{snap[1]}_{snap[2]}"
+    name, _, kind = unit.rpartition(".")
+    if kind not in ("scope", "service"):
+        return ""
+    name = name.split("@")[0]
+    if name.startswith("app-"):
+        parts = name[4:].split("-")  # [launcher-]ID[-number]; a - in the ID is \x2d
+        if kind == "scope" and len(parts) > 1:
+            parts.pop()
+        return parts[-1].replace("\\x2d", "-")
+    # D-Bus services named after their app, like org.gnome.Shell@ubuntu.service
+    return name if name.count(".") >= 2 and "-" not in name else ""
+
+
+def app_of(pid: int) -> str:
+    """The ID of the app process ``pid`` belongs to, or ""."""
+    try:
+        with open(f"/proc/{pid}/cgroup", "rb") as f:
+            lines = f.read().decode(errors="replace").splitlines()
+    except OSError:
+        return ""
+    path = next((line[3:] for line in lines if line.startswith("0::")), lines[-1] if lines else "")
+    return app_of_unit(path.rsplit("/", 1)[-1])
 
 
 def process_start(pid: int) -> int | None:
@@ -141,6 +175,7 @@ class Sampler(GObject.Object):
         self._proc_ticks: dict[int, tuple[int, int]] = {}
         self._proc_time = 0.0
         self._names: dict[tuple[int, int, str], str] = {}
+        self._apps: dict[tuple[int, int, str], str] = {}
         self._users: dict[int, str] = {}
 
     # ---------- lifecycle ----------
@@ -410,6 +445,7 @@ class Sampler(GObject.Object):
         procs = []
         ticks: dict[int, tuple[int, int]] = {}
         names: dict[tuple[int, int, str], str] = {}
+        apps: dict[tuple[int, int, str], str] = {}
         span = now - self._proc_time if self._proc_time else 0.0
         for entry in os.scandir("/proc"):
             if not entry.name.isdigit():
@@ -426,10 +462,12 @@ class Sampler(GObject.Object):
                 used = int(fields[11]) + int(fields[12])  # user + system CPU ticks
                 start = int(fields[19])  # see process_start()
                 threads = int(fields[17])
+                kernel = bool(int(fields[6]) & PF_KTHREAD)
             except (OSError, ValueError, IndexError):  # gone meanwhile
                 continue
             key = (pid, start, comm)
             names[key] = self._names.get(key) or self._full_name(pid, comm)
+            apps[key] = self._apps[key] if key in self._apps else "" if kernel else app_of(pid)
             prev = self._proc_ticks.get(pid)
             cpu = 0.0
             if prev and prev[0] == start and span > 0:
@@ -444,8 +482,10 @@ class Sampler(GObject.Object):
                 "mem": rss,
                 "threads": threads,
                 "status": STATES.get(fields[0].decode(), fields[0].decode()),
+                "kernel": kernel,
+                "app": apps[key],
             })
-        self._proc_ticks, self._proc_time, self._names = ticks, now, names
+        self._proc_ticks, self._proc_time, self._names, self._apps = ticks, now, names, apps
         return procs
 
     @staticmethod

@@ -127,7 +127,7 @@ class TuxMonitorSparkline extends St.DrawingArea {
 
 const PanelItem = GObject.registerClass(
 class TuxMonitorPanelItem extends St.BoxLayout {
-    _init({gicon, color, series = [], max = null, minMax = 1, labelWidthClass = ''}) {
+    _init({gicon, color, widest, series = [], max = null, minMax = 1, labelClass = ''}) {
         super._init({style_class: 'tuxmonitor-panel-item', y_align: Clutter.ActorAlign.CENTER});
         this.icon = new St.Icon({
             gicon,
@@ -144,12 +144,30 @@ class TuxMonitorPanelItem extends St.BoxLayout {
         this.hasGraph = series.length > 0;
         this.label = new St.Label({
             text: '–',
-            style_class: `tuxmonitor-panel-label ${labelWidthClass}`,
+            style_class: `tuxmonitor-panel-label ${labelClass}`,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this._widest = widest;
+        this._minWidth = 0;
+        // "After", so the label already has its new font.
+        this.label.connect_after('style-changed', () => this._reserveWidth());
         this.add_child(this.icon);
         this.add_child(this.graph);
         this.add_child(this.label);
+    }
+
+    // Keeps room for the widest value, so the rest of the top bar doesn't
+    // move when a number gets longer. How much that is depends on the font.
+    _reserveWidth() {
+        const layout = this.label.clutter_text.get_layout().copy();
+        layout.set_width(-1);
+        layout.set_text(this._widest, -1);
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const width = Math.ceil(layout.get_pixel_size()[0] / scale);
+        if (width !== this._minWidth) {
+            this._minWidth = width;
+            this.label.style = `min-width: ${width}px;`;
+        }
     }
 
     configure(showIcon, showGraph) {
@@ -241,7 +259,7 @@ class TuxMonitorRingTile extends St.Button {
 
 const GlanceCard = GObject.registerClass(
 class TuxMonitorGlanceCard extends St.Button {
-    _init({title, gicon, color, series, max = null, minMax = 1}) {
+    _init({title, gicon, color, series, max = null, minMax = 1, valueIcon = null, subtitleIcon = null}) {
         super._init({
             style_class: 'tuxmonitor-card',
             x_expand: true,
@@ -264,8 +282,8 @@ class TuxMonitorGlanceCard extends St.Button {
         }));
         box.add_child(header);
 
-        this.value = new St.Label({text: '–', style_class: 'tuxmonitor-card-value'});
-        box.add_child(this.value);
+        this.value = new St.Label({text: '–'});
+        box.add_child(this._line('tuxmonitor-card-value', this.value, valueIcon));
 
         this.graph = new Sparkline({
             series, max, minMax,
@@ -275,9 +293,20 @@ class TuxMonitorGlanceCard extends St.Button {
         });
         box.add_child(this.graph);
 
-        this.subtitle = new St.Label({text: ' ', style_class: 'tuxmonitor-card-subtitle'});
+        this.subtitle = new St.Label({text: ' '});
         this.subtitle.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        box.add_child(this.subtitle);
+        box.add_child(this._line('tuxmonitor-card-subtitle', this.subtitle, subtitleIcon));
+    }
+
+    // A line of text with an optional picture before it. An arrow typed as
+    // text makes the line taller in fonts that don't have one, and the card
+    // no longer lines up with the one next to it.
+    _line(styleClass, label, gicon) {
+        const line = new St.BoxLayout({style_class: `tuxmonitor-card-line ${styleClass}`});
+        if (gicon)
+            line.add_child(new St.Icon({gicon, style_class: 'tuxmonitor-card-arrow', y_align: Clutter.ActorAlign.CENTER}));
+        line.add_child(label);
+        return line;
     }
 });
 
@@ -293,6 +322,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._settings = ext.getSettings();
         this._stats = new StatsReader();
         this._timer = 0;
+        this._firstProcsTimer = 0;
         this._ticks = 0;
         this._lastTime = 0;
         this._root = this._stats.rootUsage();
@@ -335,6 +365,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             storage: icon('tuxmonitor-storage'),
             sensors: icon('tuxmonitor-sensors'),
             pulse: icon('tuxmonitor-pulse'),
+            down: icon('tuxmonitor-down'),
+            up: icon('tuxmonitor-up'),
         };
 
         this._hist = {
@@ -374,10 +406,19 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             this);
 
         this.menu.connect('open-state-changed', (_m, open) => {
+            this._stopFirstProcsTimer();
             if (open) {
                 this._stats.resetProcesses();
                 this._root = this._stats.rootUsage();
                 this._updateMenu();
+                // CPU use is the difference between two readings. Take the
+                // second one soon, not at the next refresh.
+                this._firstProcsTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                    this._firstProcsTimer = 0;
+                    this._updateProcs();
+                    return GLib.SOURCE_REMOVE;
+                });
+                GLib.Source.set_name_by_id(this._firstProcsTimer, '[tuxmonitor] first process list');
             }
         });
 
@@ -396,26 +437,26 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             cpu: new PanelItem({
                 gicon: this._icons.cpu, color: COLORS.cpu,
                 series: [{history: P.cpu, color: COLORS.cpu}], max: 100,
-                labelWidthClass: 'tuxmonitor-w-pct',
+                widest: '100%',
             }),
             memory: new PanelItem({
                 gicon: this._icons.memory, color: COLORS.memory,
                 series: [{history: P.memory, color: COLORS.memory}], max: 100,
-                labelWidthClass: 'tuxmonitor-w-pct',
+                widest: '100%',
             }),
             network: new PanelItem({
                 gicon: this._icons.network, color: COLORS.down,
                 series: [{history: P.down, color: COLORS.down}, {history: P.up, color: COLORS.up}],
-                minMax: 20_000, labelWidthClass: 'tuxmonitor-w-net',
+                minMax: 20_000, widest: '↓999M ↑999M', labelClass: 'tuxmonitor-panel-label-small',
             }),
             disk: new PanelItem({
                 gicon: this._icons.storage, color: COLORS.read,
                 series: [{history: P.read, color: COLORS.read}, {history: P.write, color: COLORS.write}],
-                minMax: 100_000, labelWidthClass: 'tuxmonitor-w-net',
+                minMax: 100_000, widest: 'R999M W999M', labelClass: 'tuxmonitor-panel-label-small',
             }),
             temp: new PanelItem({
                 gicon: this._icons.sensors, color: COLORS.temp,
-                labelWidthClass: 'tuxmonitor-w-temp',
+                widest: '100°',
             }),
         };
         for (const item of Object.values(this._items))
@@ -432,10 +473,12 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this.menu.box.add_style_class_name('tuxmonitor-menu');
         const H = this._hist;
 
-        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'tuxmonitor-menu-item'});
+        // A section, not a menu item: GNOME greys out the text in menu items
+        // that can't be clicked.
+        const section = new PopupMenu.PopupMenuSection();
         const root = new St.BoxLayout({orientation: VERTICAL, style_class: 'tuxmonitor-root', x_expand: true});
-        item.add_child(root);
-        this.menu.addMenuItem(item);
+        section.actor.add_child(root);
+        this.menu.addMenuItem(section);
 
         // Header
         const header = new St.BoxLayout({style_class: 'tuxmonitor-header'});
@@ -461,7 +504,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             network: new GlanceCard({
                 title: _('Network'), gicon: this._icons.network, color: COLORS.down,
                 series: [{history: H.down, color: COLORS.down}, {history: H.up, color: COLORS.up}],
-                minMax: 50_000,
+                minMax: 50_000, valueIcon: this._icons.down, subtitleIcon: this._icons.up,
             }),
             disk: new GlanceCard({
                 title: _('Disk'), gicon: this._icons.storage, color: COLORS.read,
@@ -680,7 +723,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             formatDuration(s.uptime()),
             s.loadAvg().map(v => v.toFixed(2)).join('  '));
 
-        if (this._temp !== null) {
+        // The rings already include the temperature.
+        if (this._temp !== null && !this._ringsBox.visible) {
             this._tempChip.visible = true;
             this._tempChip.text = `${Math.round(this._temp)} °C`;
             this._tempChip.style = `color: ${tempColor(this._temp)};`;
@@ -715,8 +759,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         c.memory.value.text = `${Math.round(this._mem.percent)}%`;
         c.memory.subtitle.text = _('%s of %s').format(formatBytes(this._mem.used), formatBytes(this._mem.total));
 
-        c.network.value.text = `↓ ${formatRate(this._net.down)}`;
-        c.network.subtitle.text = `↑ ${formatRate(this._net.up)}`;
+        c.network.value.text = formatRate(this._net.down);
+        c.network.subtitle.text = formatRate(this._net.up);
 
         c.disk.value.text = `${Math.round(this._root.percent)}%`;
         c.disk.subtitle.text = `R ${formatRate(this._disk.read)} · W ${formatRate(this._disk.write)}`;
@@ -726,18 +770,29 @@ class TuxMonitorIndicator extends PanelMenu.Button {
                 card.graph.queue_repaint();
         }
 
-        if (this._procSection.visible) {
-            const top = s.topProcesses(5);
-            this._procRows.forEach((r, i) => {
-                const p = top[i];
-                r.row.opacity = p ? 255 : 0;
-                if (!p)
-                    return;
-                r.name.text = p.name;
-                r.cpu.text = `${p.cpu.toFixed(1)}%`;
-                r.mem.text = formatBytes(p.rss, 0);
-                r.bar.width = Math.max(2, Math.round(Math.min(100, p.cpu) / 100 * 48));
-            });
+        this._updateProcs();
+    }
+
+    _updateProcs() {
+        if (!this._procSection.visible)
+            return;
+        const top = this._stats.topProcesses(5);
+        this._procRows.forEach((r, i) => {
+            const p = top[i];
+            r.row.opacity = p ? 255 : 0;
+            if (!p)
+                return;
+            r.name.text = p.name;
+            r.cpu.text = `${p.cpu.toFixed(1)}%`;
+            r.mem.text = formatBytes(p.rss, 0);
+            r.bar.width = Math.max(2, Math.round(Math.min(100, p.cpu) / 100 * 48));
+        });
+    }
+
+    _stopFirstProcsTimer() {
+        if (this._firstProcsTimer) {
+            GLib.source_remove(this._firstProcsTimer);
+            this._firstProcsTimer = 0;
         }
     }
 
@@ -785,6 +840,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             GLib.source_remove(this._timer);
             this._timer = 0;
         }
+        this._stopFirstProcsTimer();
         this._settings.disconnectObject(this);
         super._onDestroy();
     }
@@ -819,7 +875,11 @@ export default class TuxMonitorExtension extends Extension {
                 this._indicator = null;
         });
         const position = this._settings.get_string('panel-position');
-        const index = this._settings.get_int('panel-index');
+        let index = this._settings.get_int('panel-index');
+        // On the left, the Activities button stays first.
+        const activities = Main.panel.statusArea.activities?.container;
+        if (position === 'left' && index >= 0 && activities?.get_parent() === Main.panel._leftBox)
+            index += Main.panel._leftBox.get_children().indexOf(activities) + 1;
         Main.panel.addToStatusArea(this.uuid, this._indicator, index, position);
     }
 

@@ -64,12 +64,13 @@ class CpuPage(Page):
         hdr, _ = card_header("Details", "tuxmonitor-system-symbolic", "cpu")
         self.content.append(card(hdr, self.stats))
 
-        # Per-core
-        self.content.append(self.section_title("Per-core usage"))
+        # One tile per thread: what Linux counts as a CPU. A core runs one or
+        # two of them (6 cores and 12 threads, for example).
+        self.content.append(self.section_title("Per-thread usage"))
         self.cores_flow = responsive_flow(2, 8, spacing=12)
         self.cores = []
         for i in range(sampler.ncpu):
-            title = Gtk.Label(label=f"Core {i}", xalign=0, hexpand=True)
+            title = Gtk.Label(label=f"Thread {i}", xalign=0, hexpand=True)
             title.add_css_class("caption-heading")
             pct = Gtk.Label(xalign=1)
             pct.add_css_class("numeric")
@@ -77,7 +78,7 @@ class CpuPage(Page):
             head = Gtk.Box()
             head.append(title)
             head.append(pct)
-            chart = Chart([Series(h(f"core{i}"), COLORS["cpu"], f"Core {i}", width=1.5)],
+            chart = Chart([Series(h(f"core{i}"), COLORS["cpu"], f"Thread {i}", width=1.5)],
                           maximum=100, points=40, height=46, grid=False, show_scale=False,
                           formatter=lambda v: f"{v:.0f}%")
             freq = Gtk.Label(xalign=0)

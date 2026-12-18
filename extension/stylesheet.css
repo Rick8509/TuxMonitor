@@ -16,9 +16,7 @@
   font-weight: 600;
   font-feature-settings: "tnum";
 }
-.tuxmonitor-w-pct { min-width: 2.3em; }
-.tuxmonitor-w-temp { min-width: 2em; }
-.tuxmonitor-w-net { min-width: 6.4em; font-size: 0.82em; }
+.tuxmonitor-panel-label-small { font-size: 0.82em; }
 
 /* ---------- dropdown ---------- */
 .tuxmonitor-root-section { spacing: 10px; }
@@ -48,8 +46,6 @@
 .tuxmonitor-net-value { font-weight: 700; font-feature-settings: "tnum"; margin-left: 14px; }
 
 .tuxmonitor-menu { min-width: 420px; }
-.tuxmonitor-menu-item { padding: 0; }
-.tuxmonitor-menu-item:hover, .tuxmonitor-menu-item:active { background-color: transparent; }
 .tuxmonitor-root { spacing: 10px; padding: 6px 4px 2px 4px; }
 
 .tuxmonitor-header { padding: 2px 6px 4px 6px; spacing: 8px; }
@@ -84,6 +80,8 @@
   margin-top: 4px;
   font-feature-settings: "tnum";
 }
+.tuxmonitor-card-line { spacing: 0.2em; }
+.tuxmonitor-card-arrow { icon-size: 0.8em; }
 .tuxmonitor-card-graph { height: 42px; margin: 6px 0 4px 0; }
 .tuxmonitor-card-subtitle { font-size: 0.82em; color: rgba(127, 127, 127, 1); font-feature-settings: "tnum"; }
 

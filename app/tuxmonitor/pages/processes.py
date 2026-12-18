@@ -32,8 +32,9 @@ class ProcItem(GObject.Object):
     mem = GObject.Property(type=float, default=0.0)
     threads = GObject.Property(type=int, default=0)
     status = GObject.Property(type=str, default="")
+    app = GObject.Property(type=str, default="")
 
-    FIELDS = ("pid", "name", "user", "cpu", "mem", "threads", "status")
+    FIELDS = ("pid", "name", "user", "cpu", "mem", "threads", "status", "app")
     _shown: tuple = (None,) * len(FIELDS)
     start = 0
 
@@ -47,7 +48,8 @@ class ProcItem(GObject.Object):
         A plain copy of the values is compared first, as reading GObject
         properties for every row each second costs real CPU."""
         self.start = p["start"]
-        new = (p["pid"], p["name"], p["user"], round(p["cpu"], 1), float(p["mem"]), p["threads"], p["status"])
+        new = (p["pid"], p["name"], p["user"], round(p["cpu"], 1), float(p["mem"]), p["threads"], p["status"],
+               p["app"])
         old = self._shown
         if new == old:
             return
@@ -58,7 +60,8 @@ class ProcItem(GObject.Object):
 
 
 class IconResolver:
-    """Maps process names to application icons using installed .desktop files."""
+    """Finds the icon for a process: the icon of the app that started it,
+    or else one whose program has the process's name."""
 
     def __init__(self):
         self._map: dict[str, Gio.Icon] = {}
@@ -77,8 +80,24 @@ class IconResolver:
         except Exception:
             pass
 
-    def lookup(self, name: str) -> Gio.Icon:
-        key = name.lower()
+    def lookup(self, name: str, app: str = "") -> Gio.Icon:
+        icon = self._cache.get((name, app))
+        if icon is None:
+            icon = self._app_icon(app) or self._name_icon(name.lower())
+            self._cache[(name, app)] = icon
+        return icon
+
+    @staticmethod
+    def _app_icon(app: str) -> Gio.Icon | None:
+        if not app:
+            return None
+        try:
+            info = Gio.DesktopAppInfo.new(f"{app}.desktop")
+        except TypeError:  # no such app
+            info = None
+        return info.get_icon() if info else None
+
+    def _name_icon(self, key: str) -> Gio.Icon:
         icon = self._cache.get(key)
         if icon is None:
             icon = self._map.get(key)
@@ -154,6 +173,7 @@ class ProcessesPage(Page):
         self._column("Status", "status", lambda v: STATUS.get(v, v.title()), width=100)
         self.view.sort_by_column(cpu_col, Gtk.SortType.DESCENDING)
         name_col.set_expand(True)
+        self._titles_over_numbers({"PID", "CPU", "Memory", "Threads"})
 
         scroller = Gtk.ScrolledWindow(vexpand=True, child=self.view)
         frame = Gtk.Frame(child=scroller)
@@ -198,6 +218,22 @@ class ProcessesPage(Page):
         self.view.add_controller(keys)
 
     # ---------- columns ----------
+
+    def _titles_over_numbers(self, titles: set[str]) -> None:
+        """Puts the titles of the number columns on the right, over their
+        numbers. GTK has no setting for this, so the titles are looked up in
+        the header."""
+        header = self.view.get_first_child()
+        button = header.get_first_child() if header else None
+        while button is not None:
+            box = button.get_first_child()
+            label = box.get_first_child() if isinstance(box, Gtk.Box) else None
+            if isinstance(label, Gtk.Label) and label.get_label() in titles:
+                box.set_halign(Gtk.Align.END)
+                arrow = label.get_next_sibling()  # the sort arrow goes on the left
+                if arrow is not None:
+                    box.reorder_child_after(arrow, None)
+            button = button.get_next_sibling()
 
     def _sorter_for(self, prop: str, numeric: bool):
         expr = Gtk.PropertyExpression.new(ProcItem.__gtype__, None, prop)
@@ -260,15 +296,16 @@ class ProcessesPage(Page):
 
             def refresh(*_):
                 lbl.set_label(item.props.name)
-                img.set_from_gicon(self.icons.lookup(item.props.name))
+                img.set_from_gicon(self.icons.lookup(item.props.name, item.props.app))
             refresh()
             box._item = item
-            box._hid = item.connect("notify::name", refresh)
+            box._hids = [item.connect("notify::name", refresh), item.connect("notify::app", refresh)]
 
         def unbind(_f, li):
             box = li.get_child()
             if getattr(box, "_item", None) is not None:
-                box._item.disconnect(box._hid)
+                for hid in box._hids:
+                    box._item.disconnect(hid)
                 box._item = None
 
         factory.connect("setup", setup)
@@ -290,6 +327,10 @@ class ProcessesPage(Page):
         q = self.search.get_text().strip().lower()
         if q:
             procs = [p for p in procs if q in p["name"].lower() or q in str(p["pid"]) or q in p["user"].lower()]
+        else:
+            # Kernel threads (kworker and others) are most of the list. A
+            # search still finds them.
+            procs = [p for p in procs if not p["kernel"]]
         sorter = self.view.get_sorter()
         key = self._sort_keys.get(sorter.get_primary_sort_column())
         if key:

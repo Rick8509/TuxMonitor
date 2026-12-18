@@ -4,6 +4,25 @@ All notable changes to TuxMonitor are listed here.
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-18
+
+### Fixed
+- Dropdown: the text is no longer greyed out, in the dark and the light theme.
+- Dropdown: “Top processes” fills in right away instead of staying empty until the next refresh.
+- Dropdown: with the rings, the temperature is shown once instead of twice.
+- Dropdown: the Network and Disk cards line up in the line graph view.
+- Top bar: the icons next to the widget no longer move when a value gets longer.
+- Top bar: with the position set to Left, the widget comes after the Activities button instead of before it.
+- Processes: the titles of the number columns line up with their numbers.
+- Processes: apps and everything they start show the app's icon, also for Flatpak and Snap apps.
+- Processes: kernel threads (kworker and others) are left out of the list; a search still finds them.
+- Memory: the bar shows used, cache and free memory without overlap, and the legend matches it.
+- Memory: the swap card has a bar and legend like the memory card, instead of mostly empty space.
+- Memory: the bars under “Largest processes” are long enough to compare.
+- CPU: pointing at a small chart shows a one-line readout that stays inside the chart.
+- Sensors: the battery's time left stays on one line when there is room.
+- CPU: the tiles are named “Thread 0”, “Thread 1” and so on instead of “Core”, since there is one per thread.
+
 ## 0.1.1 - 2026-12-17
 
 ### Fixed
