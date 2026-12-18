@@ -18,7 +18,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {StatsReader, History, formatBytes, formatRate, formatRateCompact, formatDuration} from './stats.js';
+import {StatsReader, History, formatBytes, formatRate, formatRateCompact, formatClock, formatDuration} from './stats.js';
 
 const APP_ID = 'io.github.Rick8509.TuxMonitor';
 const VERTICAL = Clutter.Orientation.VERTICAL;
@@ -27,6 +27,7 @@ const VERTICAL = Clutter.Orientation.VERTICAL;
 const COLORS = {
     cpu: [0.545, 0.482, 1.0],      // #8b7bff
     memory: [0.180, 0.769, 0.714], // #2ec4b6
+    gpu: [0.518, 0.800, 0.086],    // #84cc16
     down: [0.298, 0.788, 0.941],   // #4cc9f0
     up: [0.957, 0.447, 0.714],     // #f472b6
     read: [0.984, 0.749, 0.141],   // #fbbf24
@@ -361,6 +362,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._icons = {
             cpu: icon('tuxmonitor-cpu'),
             memory: icon('tuxmonitor-memory'),
+            gpu: icon('tuxmonitor-gpu'),
             network: icon('tuxmonitor-network'),
             storage: icon('tuxmonitor-storage'),
             sensors: icon('tuxmonitor-sensors'),
@@ -372,6 +374,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._hist = {
             cpu: new History(60),
             memory: new History(60),
+            gpu: new History(60),
             down: new History(60),
             up: new History(60),
             read: new History(60),
@@ -383,6 +386,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._panelHist = {
             cpu: new History(20),
             memory: new History(20),
+            gpu: new History(20),
             down: new History(20),
             up: new History(20),
             read: new History(20),
@@ -396,6 +400,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             'changed::update-interval', () => this._startTimer(),
             'changed::show-cpu', () => this._applyPanelSettings(),
             'changed::show-memory', () => this._applyPanelSettings(),
+            'changed::show-gpu', () => this._applyPanelSettings(),
             'changed::show-network', () => this._applyPanelSettings(),
             'changed::show-disk', () => this._applyPanelSettings(),
             'changed::show-temperature', () => this._applyPanelSettings(),
@@ -442,6 +447,11 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             memory: new PanelItem({
                 gicon: this._icons.memory, color: COLORS.memory,
                 series: [{history: P.memory, color: COLORS.memory}], max: 100,
+                widest: '100%',
+            }),
+            gpu: new PanelItem({
+                gicon: this._icons.gpu, color: COLORS.gpu,
+                series: [{history: P.gpu, color: COLORS.gpu}], max: 100,
                 widest: '100%',
             }),
             network: new PanelItem({
@@ -511,8 +521,14 @@ class TuxMonitorIndicator extends PanelMenu.Button {
                 series: [{history: H.read, color: COLORS.read}, {history: H.write, color: COLORS.write}],
                 minMax: 500_000,
             }),
+            gpu: new GlanceCard({
+                title: _('GPU'), gicon: this._icons.gpu, color: COLORS.gpu,
+                series: [{history: H.gpu, color: COLORS.gpu}], max: 100,
+            }),
         };
-        const pages = {cpu: 'cpu', memory: 'memory', network: 'network', disk: 'storage'};
+        this._cards.gpu.add_style_class_name('tuxmonitor-card-wide');
+        this._cards.gpu.visible = this._stats.hasGpu;
+        const pages = {cpu: 'cpu', memory: 'memory', network: 'network', disk: 'storage', gpu: 'gpu'};
         for (const [key, card] of Object.entries(this._cards))
             card.connect('clicked', () => this.launchApp(pages[key]));
 
@@ -525,6 +541,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         row2.add_child(this._cards.disk);
         this._linesBox.add_child(row1);
         this._linesBox.add_child(row2);
+        this._linesBox.add_child(this._cards.gpu);
         root.add_child(this._linesBox);
 
         // Rings style: four rings like the app's Overview + a network strip
@@ -533,10 +550,12 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._rings = {
             cpu: new RingTile({title: _('CPU'), color: COLORS.cpu}),
             memory: new RingTile({title: _('Memory'), color: COLORS.memory}),
+            gpu: new RingTile({title: _('GPU'), color: COLORS.gpu}),
             disk: new RingTile({title: _('Disk'), color: COLORS.read}),
             temp: new RingTile({title: _('Temp'), color: COLORS.temp}),
         };
-        const ringPages = {cpu: 'cpu', memory: 'memory', disk: 'storage', temp: 'sensors'};
+        this._rings.gpu.visible = this._stats.hasGpu;
+        const ringPages = {cpu: 'cpu', memory: 'memory', gpu: 'gpu', disk: 'storage', temp: 'sensors'};
         for (const [key, tile] of Object.entries(this._rings)) {
             tile.connect('clicked', () => this.launchApp(ringPages[key]));
             ringCard.add_child(tile);
@@ -623,6 +642,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         const vis = {
             cpu: s.get_boolean('show-cpu'),
             memory: s.get_boolean('show-memory'),
+            gpu: s.get_boolean('show-gpu'),
             network: s.get_boolean('show-network'),
             disk: s.get_boolean('show-disk'),
             temp: s.get_boolean('show-temperature'),
@@ -669,6 +689,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._net = s.network(dt);
         this._disk = s.diskIO(dt);
         this._temp = s.temperature();
+        this._gpu = s.gpu();
 
         if (dt > 0) {
             for (const [k, v] of [
@@ -681,6 +702,10 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             }
             if (this._temp !== null)
                 this._hist.temp.push(this._temp);
+            if (this._gpu !== null) {
+                this._hist.gpu.push(this._gpu);
+                this._panelHist.gpu.push(this._gpu);
+            }
         }
 
         this._updatePanel();
@@ -699,6 +724,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         const it = this._items;
         it.cpu.label.text = `${Math.round(this._cpu)}%`;
         it.memory.label.text = `${Math.round(this._mem.percent)}%`;
+        it.gpu.label.text = this._gpu === null ? 'n/a' : `${Math.round(this._gpu)}%`;
         it.network.label.text = `↓${formatRateCompact(this._net.down)} ↑${formatRateCompact(this._net.up)}`;
         it.disk.label.text = `R${formatRateCompact(this._disk.read)} W${formatRateCompact(this._disk.write)}`;
         if (this._temp !== null) {
@@ -733,12 +759,15 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         }
 
         const freq = s.frequency();
+        const gpu = this._gpu === null ? null : s.gpuDetails();
         if (this._ringsBox.visible) {
             const R = this._rings;
             R.cpu.set(this._cpu / 100, `${Math.round(this._cpu)}%`,
                 freq ? `${freq.toFixed(2)} GHz` : _('%d threads').format(s.ncpu));
             R.memory.set(this._mem.percent / 100, `${Math.round(this._mem.percent)}%`,
                 `${formatBytes(this._mem.used, 1)} / ${formatBytes(this._mem.total, 0)}`);
+            if (this._gpu !== null)
+                R.gpu.set(this._gpu / 100, `${Math.round(this._gpu)}%`, gpu?.clock ? formatClock(gpu.clock) : ' ');
             R.disk.set(this._root.percent / 100, `${Math.round(this._root.percent)}%`,
                 _('%s free').format(formatBytes(this._root.free, 0)));
             if (this._temp !== null) {
@@ -761,6 +790,16 @@ class TuxMonitorIndicator extends PanelMenu.Button {
 
         c.network.value.text = formatRate(this._net.down);
         c.network.subtitle.text = formatRate(this._net.up);
+
+        if (this._gpu !== null) {
+            c.gpu.value.text = `${Math.round(this._gpu)}%`;
+            const parts = [];
+            if (gpu?.total)
+                parts.push(_('video memory %s of %s').format(formatBytes(gpu.used), formatBytes(gpu.total)));
+            if (gpu?.clock)
+                parts.push(formatClock(gpu.clock));
+            c.gpu.subtitle.text = parts.join(' · ') || ' ';
+        }
 
         c.disk.value.text = `${Math.round(this._root.percent)}%`;
         c.disk.subtitle.text = `R ${formatRate(this._disk.read)} · W ${formatRate(this._disk.write)}`;

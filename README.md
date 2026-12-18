@@ -23,15 +23,15 @@ TuxMonitor comes in two parts that work together:
 
 | | What it does |
 |---|---|
-| **Top bar widget** | Small live readouts for CPU, memory, network, disk and temperature, always in view. |
+| **Top bar widget** | Small live readouts for CPU, memory, GPU, network, disk and temperature, always in view. |
 | **Left-click** it | A dashboard drops down: usage rings (or line graphs), network speed and the busiest processes right now. Click a card to open that page in the app. |
 | **Right-click** it | Opens the full **TuxMonitor** app. |
 
 ## Features
 
 ### Top bar and dropdown
-- Choose what the top bar shows: CPU, memory, network speed, disk activity and CPU temperature, with optional mini graphs
-- A dropdown with usage rings for CPU, memory, disk and temperature, or line graphs if you prefer
+- Choose what the top bar shows: CPU, memory, GPU, network speed, disk activity and CPU temperature, with optional mini graphs
+- A dropdown with usage rings for CPU, memory, GPU, disk and temperature, or line graphs if you prefer
 - The five busiest processes, updated live while the dropdown is open
 - Settings for icons, position in the top bar (left, center or right), order and refresh rate
 - Light on your computer: reads `/proc` and `/sys` directly, and only looks at processes while the dropdown is open

@@ -17,6 +17,7 @@
     </key>
     <key name="show-cpu" type="b"><default>true</default><summary>Show CPU in the top bar</summary></key>
     <key name="show-memory" type="b"><default>true</default><summary>Show memory in the top bar</summary></key>
+    <key name="show-gpu" type="b"><default>false</default><summary>Show GPU usage in the top bar</summary></key>
     <key name="show-network" type="b"><default>true</default><summary>Show network speed in the top bar</summary></key>
     <key name="show-disk" type="b"><default>false</default><summary>Show disk I/O in the top bar</summary></key>
     <key name="show-temperature" type="b"><default>false</default><summary>Show CPU temperature in the top bar</summary></key>

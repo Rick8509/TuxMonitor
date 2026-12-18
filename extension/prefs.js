@@ -33,6 +33,7 @@ export default class TuxMonitorPreferences extends ExtensionPreferences {
 
         addSwitch(metrics, 'show-cpu', _('CPU usage'));
         addSwitch(metrics, 'show-memory', _('Memory usage'));
+        addSwitch(metrics, 'show-gpu', _('GPU usage'), _('AMD and Intel graphics'));
         addSwitch(metrics, 'show-network', _('Network speed'), _('Download and upload rate'));
         addSwitch(metrics, 'show-disk', _('Disk activity'), _('Read and write rate'));
         addSwitch(metrics, 'show-temperature', _('CPU temperature'));
