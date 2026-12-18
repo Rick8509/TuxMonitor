@@ -14,10 +14,12 @@ import Pango from 'gi://Pango';
 import Cairo from 'cairo';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension, gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {Watch} from './alerts.js';
 import {StatsReader, History, formatBytes, formatRate, formatRateCompact, formatClock, formatDuration} from './stats.js';
 
 const APP_ID = 'io.github.Rick8509.TuxMonitor';
@@ -327,6 +329,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._ticks = 0;
         this._lastTime = 0;
         this._root = this._stats.rootUsage();
+        this._watches = {temperature: new Watch(), cpu: new Watch()};
+        this._alertSource = null;
 
         // Split left-click (dropdown) from right-click (open the app).
         if (this._clickGesture && Clutter.ClickGesture) {
@@ -708,6 +712,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             }
         }
 
+        this._checkAlerts(now);
         this._updatePanel();
         if (this.menu.isOpen) {
             if (this._ticks % 5 === 0)
@@ -835,6 +840,65 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         }
     }
 
+    /* ---------- alerts ---------- */
+
+    _checkAlerts(now) {
+        const s = this._settings;
+        for (const [key, value, margin] of [['temperature', this._temp, 5], ['cpu', this._cpu, 10]]) {
+            const watch = this._watches[key];
+            if (!s.get_boolean(`alert-${key}`)) {
+                watch.reset();
+                continue;
+            }
+            const limit = s.get_int(`alert-${key}-limit`);
+            const seconds = s.get_int(`alert-${key}-seconds`);
+            const event = watch.update(value, {limit, seconds, margin}, now);
+            // A first reading of the processes, so the alert can say which
+            // one was busiest while the reading was high.
+            if (event === 'started')
+                this._stats.topProcesses(5);
+            else if (event === 'alert')
+                this._sendAlert(key, value, limit, seconds);
+        }
+    }
+
+    _sendAlert(key, value, limit, seconds) {
+        const minutes = seconds / 60;
+        const time = Number.isInteger(minutes)
+            ? ngettext('%d minute', '%d minutes', minutes).format(minutes)
+            : ngettext('%d second', '%d seconds', seconds).format(seconds);
+        const hot = key === 'temperature';
+        const title = hot
+            ? _('CPU temperature is %d °C').format(Math.round(value))
+            : _('CPU is %d%% busy').format(Math.round(value));
+        let body = hot
+            ? _('It has been %d °C or hotter for %s.').format(limit, time)
+            : _('It has been %d%% busy or more for %s.').format(limit, time);
+        const top = this._stats.topProcesses(5)[0];
+        if (top && top.cpu >= 1)
+            body += ` ${_('Busiest program: %s.').format(top.name)}`;
+
+        if (!this._alertSource) {
+            this._alertSource = new MessageTray.Source({title: _('TuxMonitor'), icon: this._icons.pulse});
+            this._alertSource.connect('destroy', () => {
+                this._alertSource = null;
+            });
+            Main.messageTray.add(this._alertSource);
+        }
+        const notification = new MessageTray.Notification({
+            source: this._alertSource, title, body,
+            gicon: hot ? this._icons.sensors : this._icons.cpu,
+            urgency: MessageTray.Urgency.HIGH,
+        });
+        notification.connect('activated', () => {
+            // As GNOME's own notifications do when clicked
+            Main.overview.hide();
+            Main.panel.closeCalendar();
+            this.launchApp(hot ? 'sensors' : 'cpu');
+        });
+        this._alertSource.addNotification(notification);
+    }
+
     /* ---------- app launch ---------- */
 
     launchApp(page = null) {
@@ -880,6 +944,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             this._timer = 0;
         }
         this._stopFirstProcsTimer();
+        this._alertSource?.destroy();
         this._settings.disconnectObject(this);
         super._onDestroy();
     }

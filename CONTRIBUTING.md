@@ -51,9 +51,11 @@ dbus-run-session -- gnome-shell --nested --wayland        # GNOME 48
 extension/              The top bar widget (GNOME Shell extension, GJS)
   extension.js            the widget, the dropdown and left/right-click handling
   stats.js                small readers for /proc and /sys
+  alerts.js               when to send an alert (no GNOME imports, so it can be tested with Node)
   prefs.js                the widget's settings window
   schemas/                the widget's settings (GSettings)
   stylesheet.css          the widget's look
+extension-tests/        The widget's tests (Node), kept out of extension/ so they aren't installed
 app/tuxmonitor/         The app (Python, GTK 4 + libadwaita)
   application.py          start-up, command line, About, settings file
   sampler.py              collects the numbers in the background (psutil)
@@ -83,7 +85,7 @@ Run these before you push. GitHub runs the same ones (**Checks**) on every push 
 
 ```bash
 make check        # JavaScript syntax, settings schema, metadata, Python syntax, shell scripts, desktop file,
-                  # app store file, the release tool's and the app's tests, and that every file has the same version
+                  # app store file, the tests (release tool, app, widget alerts), and that every file has the same version
 ```
 
 GitHub also builds the `.deb` and `.rpm`, installs each one on a clean Ubuntu and Fedora, starts the app and removes it again (the **Packages** check). To build them yourself: `make packages` (the `.rpm` needs `sudo apt install rpm`); they end up in `dist/`. To try your changes as an installed package, use `make test-build`, which gives the `.deb` its own version (see [docs/RELEASING.md](docs/RELEASING.md#trying-the-code-before-a-release)).

@@ -21,7 +21,7 @@
     <p>
       On GNOME, a small widget in the top bar keeps the numbers in view. Click it for a
       dashboard with usage rings and the busiest processes; right-click it to open the app.
-      The app works on any desktop.
+      It can also alert you when the CPU stays hot or busy. The app works on any desktop.
     </p>
     <p>Features:</p>
     <ul>

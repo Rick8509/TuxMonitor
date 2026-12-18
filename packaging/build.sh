@@ -25,7 +25,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # The widget's files that go to users.
-WIDGET_FILES=(metadata.json extension.js prefs.js stats.js stylesheet.css icons)
+WIDGET_FILES=(metadata.json extension.js prefs.js stats.js alerts.js stylesheet.css icons)
 
 # Writes VERSION into the copied app ($1) and widget ($1), so they show what was built.
 set_app_version() { sed -i "s/^__version__ = .*/__version__ = \"$VERSION\"/" "$1/__init__.py"; }

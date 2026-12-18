@@ -8,6 +8,7 @@ All notable changes to TuxMonitor are listed here.
 - A GPU page: how busy your graphics are, video memory, clock, temperature and power, for AMD and Intel graphics. Other graphics, like NVIDIA's, are listed without numbers for now.
 - Top bar: a “GPU usage” switch in the widget's settings (off at first), and GPU in the dropdown, as a ring or a line graph, on computers with AMD or Intel graphics.
 - Sensors: battery health, what the battery holds now compared with when it was new, plus charge cycles, power, the charge limit (on laptops that have one) and the battery's model.
+- Top bar: alerts when the CPU stays hot (90 °C for 30 seconds, on at first) or busy (90% for a minute, off at first). Change the limits or turn them off in the widget's settings. An alert names the busiest program, and clicking it opens the app's Sensors or CPU page.
 
 ## 0.1.2 - 2026-12-18
 
