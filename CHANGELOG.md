@@ -11,6 +11,9 @@ All notable changes to TuxMonitor are listed here.
 - Dropdown: the Network and Disk cards line up in the line graph view.
 - Top bar: the icons next to the widget no longer move when a value gets longer.
 - Top bar: with the position set to Left, the widget comes after the Activities button instead of before it.
+- Processes: the titles of the number columns line up with their numbers.
+- Processes: apps and everything they start show the app's icon, also for Flatpak and Snap apps.
+- Processes: kernel threads (kworker and others) are left out of the list; a search still finds them.
 
 ## 0.1.1 - 2026-12-17
 
