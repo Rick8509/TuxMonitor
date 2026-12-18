@@ -13,15 +13,17 @@ run:              ## Run the app straight from the source tree
 
 check: check-widget check-app   ## Run the same checks as GitHub
 
-check-widget:     ## Top bar widget: JavaScript syntax, settings schema, metadata
+check-widget:     ## Top bar widget: JavaScript syntax, settings schema, metadata, alert tests
 	@for f in extension/*.js; do node --input-type=module --check < "$$f" || { echo "in $$f"; exit 1; }; done
 	python3 -m json.tool extension/metadata.json > /dev/null
 	glib-compile-schemas --strict --dry-run extension/schemas
+	node --test extension-tests/*.test.mjs > /dev/null
 	@echo "Top bar widget: OK"
 
 check-app:        ## App and installer: Python syntax, shell scripts, desktop file, app store file, versions
 	python3 -m compileall -q app scripts
 	python3 -m unittest discover -s scripts -q
+	cd app && python3 -m unittest discover -s tests -q
 	python3 scripts/release.py check
 	bash -n install.sh
 	bash -n uninstall.sh

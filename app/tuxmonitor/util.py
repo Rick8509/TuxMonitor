@@ -7,6 +7,7 @@ COLORS = {
     "cpu": "#8b7bff",
     "system": "#f472b6",
     "memory": "#2ec4b6",
+    "gpu": "#84cc16",
     "swap": "#a78bfa",
     "cache": "#60a5fa",
     "down": "#4cc9f0",

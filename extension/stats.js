@@ -8,6 +8,25 @@ import Gio from 'gi://Gio';
 
 const decoder = new TextDecoder('utf-8');
 
+const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
+
+function readNumber(path) {
+    const v = parseFloat(readText(path) ?? '');
+    return Number.isFinite(v) ? v : null;
+}
+
+function listDir(path) {
+    const names = [];
+    try {
+        const en = Gio.File.new_for_path(path).enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+        let info;
+        while ((info = en.next_file(null)))
+            names.push(info.get_name());
+        en.close(null);
+    } catch {}
+    return names.sort();
+}
+
 function readText(path) {
     try {
         const [ok, bytes] = GLib.file_get_contents(path);
@@ -19,6 +38,10 @@ function readText(path) {
 
 const VIRTUAL_IFACE = /^(lo|veth|docker|br-|virbr|vnet|tun|tap|wg|zt|tailscale|vmnet|vboxnet|cni|flannel|kube)/;
 const PHYSICAL_DISK = /^(sd[a-z]+|nvme\d+n\d+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|mmcblk\d+)$/;
+const DRM = '/sys/class/drm';
+// Where Intel's drivers (i915, xe) keep the time the chip was idle, and its clock.
+const INTEL_IDLE = ['gt/gt0/rc6_residency_ms', 'power/rc6_residency_ms', 'device/tile0/gt0/gtidle/idle_residency_ms'];
+const INTEL_CLOCK = ['gt/gt0/rps_act_freq_mhz', 'gt_act_freq_mhz', 'device/tile0/gt0/freq0/act_freq'];
 const TEMP_CHIPS = ['coretemp', 'k10temp', 'zenpower', 'cpu_thermal', 'soc_thermal', 'thinkpad', 'acpitz'];
 
 export class History {
@@ -39,7 +62,9 @@ export class History {
 }
 
 export class StatsReader {
-    constructor() {
+    constructor({drm = DRM} = {}) {
+        this._drm = drm;
+        this._gpus = undefined;
         this._prevCpu = null;
         this._prevNet = null;
         this._prevDisk = null;
@@ -182,6 +207,79 @@ export class StatsReader {
         return Number.isFinite(v) && v > 0 ? v / 1000 : null;
     }
 
+    // Graphics chips that say how busy they are: AMD's (amdgpu) directly,
+    // Intel's through the time they were idle. The one driving the screen
+    // comes first.
+    _findGpus() {
+        const gpus = [];
+        for (const name of listDir(this._drm)) {
+            if (!/^card\d+$/.test(name))
+                continue;
+            const card = `${this._drm}/${name}`;
+            const dev = `${card}/device`;
+            const hwmon = listDir(`${dev}/hwmon`)[0];
+            const gpu = {dev, main: (readText(`${dev}/boot_vga`) ?? '').trim() === '1', prev: null};
+            if (exists(`${dev}/gpu_busy_percent`)) {
+                gpus.push({...gpu, busy: `${dev}/gpu_busy_percent`,
+                    clockHz: hwmon ? `${dev}/hwmon/${hwmon}/freq1_input` : null,
+                    vram: exists(`${dev}/mem_info_vram_total`) ? dev : null});
+                continue;
+            }
+            const idle = INTEL_IDLE.map(p => `${card}/${p}`).find(exists);
+            if (idle)
+                gpus.push({...gpu, idle, clockMhz: INTEL_CLOCK.map(p => `${card}/${p}`).find(exists) ?? null});
+        }
+        return gpus.sort((a, b) => b.main - a.main);
+    }
+
+    get hasGpu() {
+        if (this._gpus === undefined)
+            this._gpus = this._findGpus();
+        return this._gpus.length > 0;
+    }
+
+    // Reading a switched-off chip would wake it up and use the battery.
+    _asleep(gpu) {
+        return (readText(`${gpu.dev}/power/runtime_status`) ?? '').trim() === 'suspended';
+    }
+
+    // How busy the busiest graphics chip is, in %, or null if none says.
+    gpu() {
+        if (!this.hasGpu)
+            return null;
+        const now = GLib.get_monotonic_time() / 1e6;
+        let busiest = null;
+        for (const g of this._gpus) {
+            let busy = null;
+            if (this._asleep(g)) {
+                g.prev = null;
+                busy = 0;
+            } else if (g.busy) {
+                busy = readNumber(g.busy);
+            } else {
+                const idle = readNumber(g.idle); // ms
+                if (idle !== null && g.prev && now > g.prev.time)
+                    busy = Math.min(100, Math.max(0, 100 - (idle - g.prev.idle) / (now - g.prev.time) / 10));
+                g.prev = idle === null ? null : {idle, time: now};
+            }
+            if (busy !== null)
+                busiest = Math.max(busiest ?? 0, busy);
+        }
+        return busiest;
+    }
+
+    // The main chip's clock (MHz) and video memory (bytes), if it says.
+    gpuDetails() {
+        const g = this.hasGpu ? this._gpus[0] : null;
+        if (!g || this._asleep(g))
+            return null;
+        const hz = g.clockHz ? readNumber(g.clockHz) : null;
+        const clock = hz ? hz / 1e6 : g.clockMhz ? readNumber(g.clockMhz) : null;
+        const used = g.vram ? readNumber(`${g.vram}/mem_info_vram_used`) : null;
+        const total = g.vram ? readNumber(`${g.vram}/mem_info_vram_total`) : null;
+        return {clock, used, total};
+    }
+
     uptime() {
         const txt = readText('/proc/uptime');
         return txt ? Number(txt.split(' ')[0]) : 0;
@@ -282,6 +380,10 @@ export function formatRateCompact(bytes) {
         i++;
     }
     return `${v >= 9.95 || i === 0 ? Math.round(v) : v.toFixed(1)}${units[i]}`;
+}
+
+export function formatClock(mhz) {
+    return mhz >= 1000 ? `${(mhz / 1000).toFixed(2)} GHz` : `${Math.round(mhz)} MHz`;
 }
 
 export function formatDuration(seconds) {

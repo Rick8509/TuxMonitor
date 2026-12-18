@@ -56,6 +56,7 @@ flowbox.tuxmonitor-flow > flowboxchild { padding: 0; background: none; outline: 
 /* ---------- accent colours ---------- */
 .accent-cpu { color: #8b7bff; }
 .accent-memory { color: #2ec4b6; }
+.accent-gpu { color: #84cc16; }
 .accent-swap { color: #a78bfa; }
 .accent-down { color: #4cc9f0; }
 .accent-up { color: #f472b6; }
@@ -77,6 +78,13 @@ levelbar.thin-level.level-memory > trough > block:not(.empty) { background-color
   opacity: 0.55;
   font-feature-settings: "tnum";
 }
+/* A new version is out (the sidebar's bottom) */
+.update-card {
+  margin: 8px 12px 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: alpha(@accent_bg_color, 0.14);
+}
 .live-footer {
   margin: 10px 18px 14px 18px;
   font-size: 0.82em;
@@ -92,6 +100,9 @@ levelbar.thin-level.level-memory > trough > block:not(.empty) { background-color
 }
 .proc-frame > scrolledwindow { border-radius: 16px; }
 columnview.proc-table { background: transparent; }
+/* The arrow that opens an app's row */
+.proc-expander { min-width: 24px; min-height: 24px; padding: 0; margin-top: -4px; margin-bottom: -4px; }
+.proc-group-name { font-weight: 600; }
 columnview.proc-table > listview > row { padding-top: 2px; padding-bottom: 2px; }
 .proc-actions {
   padding: 12px 16px;

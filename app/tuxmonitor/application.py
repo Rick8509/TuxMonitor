@@ -15,6 +15,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import APP_ID, APP_NAME, __version__  # noqa: E402
 from .sampler import Sampler  # noqa: E402
+from .updates import Checker, is_newer  # noqa: E402
 
 PKG_DIR = Path(__file__).resolve().parent
 CONFIG_DIR = Path(GLib.get_user_config_dir()) / "tuxmonitor"
@@ -46,8 +47,9 @@ class TuxMonitorApplication(Adw.Application):
         self.sampler: Sampler | None = None
         self.window = None
         self._save_id = 0
+        self.updates = Checker(self.config, self.save_soon, self._show_update)
         self.add_main_option("page", ord("p"), GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
-                             "Open a page: overview, processes, cpu, memory, storage, network, sensors, system",
+                             "Open a page: overview, processes, cpu, memory, gpu, storage, network, sensors, system",
                              "PAGE")
         self.add_main_option("version", ord("v"), GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
                              "Show version and exit", None)
@@ -75,6 +77,12 @@ class TuxMonitorApplication(Adw.Application):
         act = Gio.SimpleAction.new_stateful("interval", GLib.VariantType.new("s"), GLib.Variant("s", interval))
         act.connect("activate", self._on_interval)
         self.add_action(act)
+        # A new version is out (updates.py)
+        check = Gio.SimpleAction.new_stateful("check-updates", None, GLib.Variant("b", self.updates.enabled))
+        check.connect("change-state", self._on_check_updates)
+        self.add_action(check)
+        self._action("check-now", lambda *_: self.updates.check(report=self._report_update))
+        self.updates.start()
 
         self.sampler = Sampler(interval=float(interval))
         self.sampler.start()
@@ -104,6 +112,7 @@ class TuxMonitorApplication(Adw.Application):
 
         if self.window is None:
             self.window = TuxMonitorWindow(self, self.sampler, self.config)
+            self._show_update()
         if page:
             self.window.show_page(page)
         self.window.present()
@@ -140,6 +149,29 @@ class TuxMonitorApplication(Adw.Application):
         self.config["interval"] = seconds
         self.save_soon()
         self.sampler.set_interval(seconds)
+
+    def _on_check_updates(self, action, value):
+        action.set_state(value)
+        self.updates.set_enabled(value.get_boolean())
+
+    def _show_update(self):
+        if self.window is not None:
+            self.window.show_update(self.updates.notice())
+
+    def _report_update(self, release, error):
+        """The answer to Check Now."""
+        if self.window is None:
+            return
+        if error:
+            self.window.toast(error)
+        elif is_newer(release.version, __version__):
+            self.window.toast(f"{APP_NAME} {release.version} is out", "Get It", lambda: self.open_release(release))
+        else:
+            self.window.toast(f"You're up to date: {APP_NAME} {__version__} is the newest version")
+
+    def open_release(self, release):
+        """Its release page, with what's new and the downloads, in the web browser."""
+        Gtk.UriLauncher.new(release.url).launch(self.window, None, None, None)
 
     def _on_about(self, *_):
         about = Adw.AboutDialog(

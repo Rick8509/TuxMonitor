@@ -23,37 +23,40 @@ TuxMonitor comes in two parts that work together:
 
 | | What it does |
 |---|---|
-| **Top bar widget** | Small live readouts for CPU, memory, network, disk and temperature, always in view. |
+| **Top bar widget** | Small live readouts for CPU, memory, GPU, network, disk and temperature, always in view. |
 | **Left-click** it | A dashboard drops down: usage rings (or line graphs), network speed and the busiest processes right now. Click a card to open that page in the app. |
 | **Right-click** it | Opens the full **TuxMonitor** app. |
 
 ## Features
 
 ### Top bar and dropdown
-- Choose what the top bar shows: CPU, memory, network speed, disk activity and CPU temperature, with optional mini graphs
-- A dropdown with usage rings for CPU, memory, disk and temperature, or line graphs if you prefer
+- Choose what the top bar shows: CPU, memory, GPU, network speed, disk activity and CPU temperature, with optional mini graphs
+- A dropdown with usage rings for CPU, memory, GPU, disk and temperature, or line graphs if you prefer
 - The five busiest processes, updated live while the dropdown is open
+- Alerts when the CPU stays hot (on at first) or busy (off at first), at limits you choose; click one to open the app
 - Settings for icons, position in the top bar (left, center or right), order and refresh rate
-- Light on your computer: reads `/proc` and `/sys` directly, and only looks at processes while the dropdown is open
+- Light on your computer: reads `/proc` and `/sys` directly, and only looks at processes while the dropdown is open, or to name the busiest program in an alert
 
 ### The app
 - **Overview**: rings for CPU, memory, disk and temperature, live charts and the top processes
-- **Processes**: sort, search, and show all processes or only yours; end, kill, stop and continue them (asks for your password when needed); double-click one for details like its command line, open files and connections
+- **Processes**: grouped by app (all of a browser's processes as one row, with their CPU and memory added up), or one row per process; sort, search, and show all processes or only yours; end, kill, stop and continue a process or a whole app (asks for your password when needed); double-click a process for details like its command line, open files and connections
 - **CPU**: total and kernel load, frequency, load average, context switches and a tile per thread
 - **Memory**: what your memory is used for, swap, history and the biggest users
+- **GPU**: how busy your graphics are, video memory, clock, temperature and power (AMD and Intel graphics)
 - **Storage**: read and write speed, space used on every drive, and activity per disk
 - **Network**: download and upload speed, totals, and each network device's addresses and link speed
-- **Sensors**: every temperature sensor, grouped by chip, plus fans and battery
+- **Sensors**: every temperature sensor, grouped by chip, plus fans, and your battery with its health (what it holds compared with when it was new) and charge cycles
 - **System**: your Linux version, kernel, desktop, CPU, graphics and memory, with **Copy system info** for bug reports
 - Point at any chart for exact values, and **Pause** to freeze the charts and look closer
 - Light and dark look, and keyboard shortcuts
+- Tells you when a new version is out: once a day the app asks GitHub which version is the latest, and a card at the bottom of the sidebar says when there's a newer one, with **Get It** (its release page) and ✕ (hide it until the next version). **Check Now** and **Check Once a Day** are in the main menu.
 
 ## Screenshots
 
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/cpu.png" alt="The CPU page with load, frequency and a tile per thread"><br><sub><b>CPU</b>: load, frequency and a tile per thread</sub></td>
-    <td width="50%"><img src="docs/screenshots/sensors.png" alt="The Sensors page with temperatures and the battery"><br><sub><b>Sensors</b>: temperatures, fans and battery</sub></td>
+    <td width="50%"><img src="docs/screenshots/sensors.png" alt="The Sensors page with temperatures and the battery's health"><br><sub><b>Sensors</b>: temperatures, fans and battery health</sub></td>
   </tr>
   <tr>
     <td colspan="2" align="center"><img src="docs/screenshots/dropdown.png" alt="The dropdown under the top bar widget, with usage rings, network speed and the busiest processes" width="420"><br><sub><b>The dropdown</b>: usage rings, network speed and the busiest processes</sub></td>
@@ -113,7 +116,7 @@ This installs TuxMonitor in your home folder (`~/.local`), so no admin password 
 
 ### Updating and uninstalling
 
-- **Updating:** install the new `.deb` or `.rpm` the same way. If the widget changed, log out and back in.
+- **Updating:** the app tells you when a new version is out. Install the new `.deb` or `.rpm` the same way. If the widget changed, log out and back in.
 - **Uninstalling:** `sudo apt remove tuxmonitor` or `sudo dnf remove tuxmonitor`. Your settings stay in your home folder (see below).
 - **Switching from `install.sh` to a package:** run `./uninstall.sh` first, since a copy in your home folder is used instead of the package's.
 
@@ -123,7 +126,7 @@ This installs TuxMonitor in your home folder (`~/.local`), so no admin password 
 |---|---|
 | See the dashboard | Left-click the top bar widget |
 | Open the app | Right-click the widget, or open **TuxMonitor** from your apps |
-| Jump to a page | Click a card in the dropdown, or run `tuxmonitor --page cpu` (overview, processes, cpu, memory, storage, network, sensors, system) |
+| Jump to a page | Click a card in the dropdown, or run `tuxmonitor --page cpu` (overview, processes, cpu, memory, gpu, storage, network, sensors, system) |
 | Change the widget | The gear button in the dropdown, or the Extensions app |
 
 <details>
@@ -131,18 +134,20 @@ This installs TuxMonitor in your home folder (`~/.local`), so no admin password 
 
 | Action | Shortcut |
 |---|---|
-| Go to a page | `Ctrl+1` … `Ctrl+8` |
+| Go to a page | `Ctrl+1` … `Ctrl+9` |
 | Search processes | `Ctrl+F` |
 | Pause or continue live updates | `Ctrl+P` |
-| End the selected process | `Delete` |
-| Process details | `Enter` |
+| End the selected process or app | `Delete` |
+| Process details, or open an app's row | `Enter` |
 | Show all shortcuts | `Ctrl+?` |
 | Quit | `Ctrl+Q` |
 </details>
 
 ## Your settings
 
-The app keeps its settings (last page, window size, refresh rate) in `~/.config/tuxmonitor/settings.json`. GNOME stores the widget's settings under `/org/gnome/shell/extensions/tuxmonitor/`. TuxMonitor doesn't send anything over the internet.
+The app keeps its settings (last page, window size, refresh rate, the last version check) in `~/.config/tuxmonitor/settings.json`. GNOME stores the widget's settings under `/org/gnome/shell/extensions/tuxmonitor/`.
+
+The only thing TuxMonitor asks the internet is whether a new version is out: once a day the app asks GitHub for the latest TuxMonitor release. Only that question is sent; GitHub sees the address it comes from and “TuxMonitor/” with the app's version. To turn it off, open the main menu and uncheck **Check Once a Day**. The top bar widget never asks.
 
 ## Contributing
 

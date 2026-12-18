@@ -5,6 +5,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from . import APP_ID, APP_NAME
 from .pages.cpu import CpuPage
+from .pages.gpu import GpuPage
 from .pages.memory import MemoryPage
 from .pages.network import NetworkPage
 from .pages.overview import OverviewPage
@@ -15,7 +16,7 @@ from .pages.system import SystemPage
 from .util import fmt_rate
 from .widgets import Chart
 
-PAGE_ORDER = ["overview", "processes", "cpu", "memory", "storage", "network", "sensors", "system"]
+PAGE_ORDER = ["overview", "processes", "cpu", "memory", "gpu", "storage", "network", "sensors", "system"]
 
 
 class TuxMonitorWindow(Adw.ApplicationWindow):
@@ -36,9 +37,10 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         # ---- pages ----
         self.pages = {
             "overview": OverviewPage(sampler, self.show_page),
-            "processes": ProcessesPage(sampler, self.toast),
+            "processes": ProcessesPage(sampler, self.toast, config),
             "cpu": CpuPage(sampler),
             "memory": MemoryPage(sampler),
+            "gpu": GpuPage(sampler),
             "storage": StoragePage(sampler),
             "network": NetworkPage(sampler),
             "sensors": SensorsPage(sampler),
@@ -83,7 +85,10 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         sidebar_view.set_content(Gtk.ScrolledWindow(child=self.sidebar_list, hscrollbar_policy=Gtk.PolicyType.NEVER))
         self.live_label = Gtk.Label(xalign=0)
         self.live_label.add_css_class("live-footer")
-        sidebar_view.add_bottom_bar(self.live_label)
+        bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        bottom.append(self._update_card())
+        bottom.append(self.live_label)
+        sidebar_view.add_bottom_bar(bottom)
         self.split.set_sidebar(Adw.NavigationPage(title=APP_NAME, child=sidebar_view))
 
         # ---- content ----
@@ -106,6 +111,10 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         for label, value in (("0.5 seconds", "0.5"), ("1 second", "1.0"), ("2 seconds", "2.0"), ("5 seconds", "5.0")):
             rate.append(label, f"app.interval::{value}")
         menu.append_submenu("Refresh Rate", rate)
+        versions = Gio.Menu()
+        versions.append("Check Once a Day", "app.check-updates")
+        versions.append("Check Now", "app.check-now")
+        menu.append_section("New Versions", versions)
         section = Gio.Menu()
         section.append("Keyboard Shortcuts", "win.shortcuts")
         section.append(f"About {APP_NAME}", "app.about")
@@ -128,8 +137,8 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 500sp"))
         narrow.add_setter(self.split, "collapsed", True)
         narrow.add_setter(self.pages["processes"].actions, "orientation", Gtk.Orientation.VERTICAL)
-        narrow.connect("apply", lambda *_: self.add_css_class("narrow"))
-        narrow.connect("unapply", lambda *_: self.remove_css_class("narrow"))
+        narrow.connect("apply", lambda *_: self._set_narrow(True))
+        narrow.connect("unapply", lambda *_: self._set_narrow(False))
         self.add_breakpoint(narrow)
 
         self._install_actions()
@@ -139,6 +148,13 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.connect("notify::suspended", self._on_suspended)
         sampler.connect("updated", self._on_update)
         self.show_page(config.get("page", "overview"))
+
+    def _set_narrow(self, narrow: bool) -> None:
+        if narrow:
+            self.add_css_class("narrow")
+        else:
+            self.remove_css_class("narrow")
+        self.pages["processes"].set_narrow(narrow)
 
     # ---------- actions ----------
 
@@ -192,8 +208,49 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         if paused:
             self.toast("Live updates paused — hover the charts to inspect them")
 
-    def toast(self, text: str):
-        self.toasts.add_toast(Adw.Toast(use_markup=False, title=text, timeout=3))
+    def toast(self, text: str, button: str | None = None, callback=None):
+        toast = Adw.Toast(use_markup=False, title=text, timeout=3 if button is None else 6)
+        if button:
+            toast.set_button_label(button)
+            toast.connect("button-clicked", lambda *_: callback())
+        self.toasts.add_toast(toast)
+
+    # ---------- a new version is out ----------
+
+    def _update_card(self) -> Gtk.Box:
+        """A card at the bottom of the sidebar, like TuxNotes': hidden until
+        there's a newer version (show_update)."""
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, visible=False)
+        card.add_css_class("update-card")
+        top = Gtk.Box(spacing=6)
+        self.update_title = Gtk.Label(xalign=0, hexpand=True, wrap=True)
+        self.update_title.add_css_class("heading")
+        close = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.START,
+                           tooltip_text="Hide until the next version")
+        close.add_css_class("flat")
+        close.add_css_class("circular")
+        close.connect("clicked", lambda *_: self.get_application().updates.dismiss())
+        top.append(self.update_title)
+        top.append(close)
+        text = Gtk.Label(label="See what's new and download it.", xalign=0, wrap=True)
+        text.add_css_class("caption")
+        text.add_css_class("dim-label")
+        get = Gtk.Button(label="Get It", halign=Gtk.Align.START)
+        get.add_css_class("suggested-action")
+        get.add_css_class("pill")
+        get.connect("clicked", lambda *_: self._release and self.get_application().open_release(self._release))
+        for widget in (top, text, get):
+            card.append(widget)
+        self.update_card = card
+        self._release = None
+        return card
+
+    def show_update(self, release) -> None:
+        """Show the card for ``release``, or hide it (None)."""
+        self._release = release
+        if release is not None:
+            self.update_title.set_label(f"{APP_NAME} {release.version} is out")
+        self.update_card.set_visible(release is not None)
 
     # ---------- navigation ----------
 
@@ -259,6 +316,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         v["processes"].set_label(str(snap.nprocs))
         v["cpu"].set_label(f"{snap.cpu:.0f}%")
         v["memory"].set_label(f"{snap.mem.percent:.0f}%")
+        v["gpu"].set_label(f"{snap.gpu:.0f}%" if snap.gpu is not None else "")
         root = next((p for p in snap.partitions if p["mount"] == "/"), None)
         v["storage"].set_label(f"{root['percent']:.0f}%" if root else "")
         v["network"].set_label(f"↓{fmt_rate(snap.net_down).replace(' ', '')}" if snap.net_down >= 1000 else "")
@@ -277,4 +335,8 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
             size["width"], size["height"] = self.get_default_size()
         if any(self.config.get(k) != v for k, v in size.items()):
             self.config.update(size)
-            self.get_application().save_soon()
+            # While the app shuts down, the window has left it already. The
+            # app saves everything then anyway.
+            app = self.get_application()
+            if app is not None:
+                app.save_soon()

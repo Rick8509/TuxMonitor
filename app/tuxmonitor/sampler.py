@@ -19,13 +19,16 @@ from typing import Any
 import psutil
 from gi.repository import GLib, GObject
 
+from . import battery as batteries
+from . import gpu as graphics
+from .battery import Battery
+
 VIRTUAL_IFACE = re.compile(r"^(lo|veth|docker|br-|virbr|vnet|tun|tap|wg|zt|tailscale|vmnet|vboxnet|cni|flannel|kube)")
 PHYSICAL_DISK = re.compile(r"^(sd[a-z]+|nvme\d+n\d+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|mmcblk\d+)$")
 SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "efivarfs", "fuse.snapfuse", "fuse.portal"}
 CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "soc_thermal", "thinkpad", "acpitz")
 
 HISTORY_SIZE = 120
-POWER_SUPPLY = "/sys/class/power_supply"
 
 CLOCK_TICKS = os.sysconf("SC_CLK_TCK")
 PF_KTHREAD = 0x00200000  # in the flags of /proc/<pid>/stat
@@ -103,14 +106,6 @@ class History(deque):
 
 
 @dataclass
-class Battery:
-    percent: float
-    secsleft: int
-    power_plugged: bool | None
-    status: str  # "Charging", "Discharging", "Not charging", "Full" or "Unknown"
-
-
-@dataclass
 class Snapshot:
     time: float = 0.0
     cpu: float = 0.0
@@ -138,6 +133,8 @@ class Snapshot:
     cpu_temp: float | None = None
     fans: dict[str, list] = field(default_factory=dict)
     battery: Battery | None = None
+    gpus: list[graphics.GpuSample] = field(default_factory=list)
+    gpu: float | None = None  # % of the busiest graphics chip
     procs: list[dict] | None = None
     nprocs: int = 0
     nthreads: int = 0
@@ -163,6 +160,7 @@ class Sampler(GObject.Object):
         self.hist: dict[str, History] = {}
         self.latest: Snapshot | None = None
         self.boot_time = psutil.boot_time()
+        self.gpus = graphics.find()
         self.session_start = (0, 0)
 
         self._stop = threading.Event()
@@ -260,6 +258,13 @@ class Sampler(GObject.Object):
         h("write").append(snap.disk_write)
         if snap.cpu_temp is not None:
             h("temp").append(snap.cpu_temp)
+        if snap.gpu is not None:
+            h("gpu").append(snap.gpu)
+        for i, g in enumerate(snap.gpus):
+            if g.busy is not None:
+                h(f"gpu{i}").append(g.busy)
+            if g.video is not None:
+                h(f"gpu{i}_video").append(g.video)
         for name, d in snap.ifaces.items():
             h(f"if_down:{name}").append(d["down"])
             h(f"if_up:{name}").append(d["up"])
@@ -331,6 +336,11 @@ class Sampler(GObject.Object):
         s.mem = mem._replace(percent=percent(mem.total - mem.available, mem.total))
         s.swap = psutil.swap_memory()
 
+        # Graphics
+        s.gpus = [g.sample(now) for g in self.gpus]
+        busy = [g.busy for g in s.gpus if g.busy is not None]
+        s.gpu = max(busy, default=None)
+
         # Network
         stats = self._every("if_stats", 5, psutil.net_if_stats) or {}
         addrs = self._every("if_addrs", 5, psutil.net_if_addrs) or {}
@@ -388,18 +398,11 @@ class Sampler(GObject.Object):
         b = psutil.sensors_battery()
         if b is None:
             return None
+        battery = Battery(b.percent, b.secsleft, b.power_plugged, "Unknown")
         # psutil only says whether it's plugged in (and on some laptops not even
-        # that), so read what the same battery is doing.
-        try:
-            names = [n for n in os.listdir(POWER_SUPPLY) if n.startswith("BAT") or "battery" in n.lower()]
-            with open(f"{POWER_SUPPLY}/{min(names)}/status") as f:
-                status = f.read().strip()
-        except (OSError, ValueError):
-            status = "Unknown"
-        plugged = b.power_plugged
-        if plugged is None and status in ("Charging", "Not charging", "Full"):
-            plugged = True
-        return Battery(b.percent, b.secsleft, plugged, status)
+        # that), so read what the battery is doing, and how worn it is.
+        path = batteries.find()
+        return batteries.details(path, battery) if path else battery
 
     @staticmethod
     def _partitions() -> list[dict]:
@@ -462,6 +465,7 @@ class Sampler(GObject.Object):
                 used = int(fields[11]) + int(fields[12])  # user + system CPU ticks
                 start = int(fields[19])  # see process_start()
                 threads = int(fields[17])
+                ppid = int(fields[1])
                 kernel = bool(int(fields[6]) & PF_KTHREAD)
             except (OSError, ValueError, IndexError):  # gone meanwhile
                 continue
@@ -475,6 +479,7 @@ class Sampler(GObject.Object):
             ticks[pid] = (start, used)
             procs.append({
                 "pid": pid,
+                "ppid": ppid,
                 "start": start,
                 "name": names[key],
                 "user": self._user(uid),

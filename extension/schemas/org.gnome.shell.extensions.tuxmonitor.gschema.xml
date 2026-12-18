@@ -17,6 +17,7 @@
     </key>
     <key name="show-cpu" type="b"><default>true</default><summary>Show CPU in the top bar</summary></key>
     <key name="show-memory" type="b"><default>true</default><summary>Show memory in the top bar</summary></key>
+    <key name="show-gpu" type="b"><default>false</default><summary>Show GPU usage in the top bar</summary></key>
     <key name="show-network" type="b"><default>true</default><summary>Show network speed in the top bar</summary></key>
     <key name="show-disk" type="b"><default>false</default><summary>Show disk I/O in the top bar</summary></key>
     <key name="show-temperature" type="b"><default>false</default><summary>Show CPU temperature in the top bar</summary></key>
@@ -26,6 +27,28 @@
     <key name="dropdown-style" enum="org.gnome.shell.extensions.tuxmonitor.dropdown-style">
       <default>'rings'</default>
       <summary>Dropdown graph style: rings or line graphs</summary>
+    </key>
+    <key name="alert-temperature" type="b"><default>true</default><summary>Alert when the CPU stays hot</summary></key>
+    <key name="alert-temperature-limit" type="i">
+      <default>90</default>
+      <range min="50" max="110"/>
+      <summary>CPU temperature for the alert, in °C</summary>
+    </key>
+    <key name="alert-temperature-seconds" type="i">
+      <default>30</default>
+      <range min="5" max="600"/>
+      <summary>Seconds the CPU stays that hot before the alert</summary>
+    </key>
+    <key name="alert-cpu" type="b"><default>false</default><summary>Alert when the CPU stays busy</summary></key>
+    <key name="alert-cpu-limit" type="i">
+      <default>90</default>
+      <range min="10" max="100"/>
+      <summary>CPU usage for the alert, in %</summary>
+    </key>
+    <key name="alert-cpu-seconds" type="i">
+      <default>60</default>
+      <range min="5" max="600"/>
+      <summary>Seconds the CPU stays that busy before the alert</summary>
     </key>
     <key name="panel-position" enum="org.gnome.shell.extensions.tuxmonitor.position">
       <default>'right'</default>

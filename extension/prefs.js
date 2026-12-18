@@ -33,6 +33,7 @@ export default class TuxMonitorPreferences extends ExtensionPreferences {
 
         addSwitch(metrics, 'show-cpu', _('CPU usage'));
         addSwitch(metrics, 'show-memory', _('Memory usage'));
+        addSwitch(metrics, 'show-gpu', _('GPU usage'), _('AMD and Intel graphics'));
         addSwitch(metrics, 'show-network', _('Network speed'), _('Download and upload rate'));
         addSwitch(metrics, 'show-disk', _('Disk activity'), _('Read and write rate'));
         addSwitch(metrics, 'show-temperature', _('CPU temperature'));
@@ -55,6 +56,33 @@ export default class TuxMonitorPreferences extends ExtensionPreferences {
             settings.set_string('dropdown-style', styles[styleRow.selected]));
         dropdown.add(styleRow);
         addSwitch(dropdown, 'show-top-processes', _('Top processes'));
+
+        // --- Alerts ---
+        const alerts = new Adw.PreferencesGroup({
+            title: _('Alerts'),
+            description: _('A notification when the CPU stays hot or busy. Click it to open the app.'),
+        });
+        page.add(alerts);
+        const addAlert = (key, title, subtitle, unit, lower, upper, step) => {
+            const row = new Adw.ExpanderRow({title, subtitle, show_enable_switch: true});
+            settings.bind(`alert-${key}`, row, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT);
+            const limitRow = new Adw.SpinRow({
+                title: _('Alert at'), subtitle: unit,
+                adjustment: new Gtk.Adjustment({lower, upper, step_increment: step, page_increment: step * 5}),
+            });
+            settings.bind(`alert-${key}-limit`, limitRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+            const timeRow = new Adw.SpinRow({
+                title: _('After'), subtitle: _('Seconds at or above that'),
+                adjustment: new Gtk.Adjustment({lower: 5, upper: 600, step_increment: 5, page_increment: 30}),
+            });
+            settings.bind(`alert-${key}-seconds`, timeRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+            row.add_row(limitRow);
+            row.add_row(timeRow);
+            alerts.add(row);
+        };
+        addAlert('temperature', _('Hot CPU'), _('When the CPU temperature stays high'), _('°C'), 50, 110, 1);
+        addAlert('cpu', _('Busy CPU'), _('When the CPU stays busy, which is normal while compiling or gaming'),
+            _('% busy'), 10, 100, 5);
 
         // --- Appearance ---
         const look = new Adw.PreferencesGroup({title: _('Appearance')});
