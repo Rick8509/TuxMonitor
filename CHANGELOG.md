@@ -14,6 +14,9 @@ All notable changes to TuxMonitor are listed here.
 - Processes: the titles of the number columns line up with their numbers.
 - Processes: apps and everything they start show the app's icon, also for Flatpak and Snap apps.
 - Processes: kernel threads (kworker and others) are left out of the list; a search still finds them.
+- Memory: the bar shows used, cache and free memory without overlap, and the legend matches it.
+- Memory: the swap card has a bar and legend like the memory card, instead of mostly empty space.
+- Memory: the bars under “Largest processes” are long enough to compare.
 
 ## 0.1.1 - 2026-12-17
 
