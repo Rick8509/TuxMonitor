@@ -22,6 +22,7 @@ check-widget:     ## Top bar widget: JavaScript syntax, settings schema, metadat
 check-app:        ## App and installer: Python syntax, shell scripts, desktop file, app store file, versions
 	python3 -m compileall -q app scripts
 	python3 -m unittest discover -s scripts -q
+	cd app && python3 -m unittest discover -s tests -q
 	python3 scripts/release.py check
 	bash -n install.sh
 	bash -n uninstall.sh

@@ -19,6 +19,8 @@ from typing import Any
 import psutil
 from gi.repository import GLib, GObject
 
+from . import gpu as graphics
+
 VIRTUAL_IFACE = re.compile(r"^(lo|veth|docker|br-|virbr|vnet|tun|tap|wg|zt|tailscale|vmnet|vboxnet|cni|flannel|kube)")
 PHYSICAL_DISK = re.compile(r"^(sd[a-z]+|nvme\d+n\d+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|mmcblk\d+)$")
 SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "efivarfs", "fuse.snapfuse", "fuse.portal"}
@@ -138,6 +140,8 @@ class Snapshot:
     cpu_temp: float | None = None
     fans: dict[str, list] = field(default_factory=dict)
     battery: Battery | None = None
+    gpus: list[graphics.GpuSample] = field(default_factory=list)
+    gpu: float | None = None  # % of the busiest graphics chip
     procs: list[dict] | None = None
     nprocs: int = 0
     nthreads: int = 0
@@ -163,6 +167,7 @@ class Sampler(GObject.Object):
         self.hist: dict[str, History] = {}
         self.latest: Snapshot | None = None
         self.boot_time = psutil.boot_time()
+        self.gpus = graphics.find()
         self.session_start = (0, 0)
 
         self._stop = threading.Event()
@@ -260,6 +265,13 @@ class Sampler(GObject.Object):
         h("write").append(snap.disk_write)
         if snap.cpu_temp is not None:
             h("temp").append(snap.cpu_temp)
+        if snap.gpu is not None:
+            h("gpu").append(snap.gpu)
+        for i, g in enumerate(snap.gpus):
+            if g.busy is not None:
+                h(f"gpu{i}").append(g.busy)
+            if g.video is not None:
+                h(f"gpu{i}_video").append(g.video)
         for name, d in snap.ifaces.items():
             h(f"if_down:{name}").append(d["down"])
             h(f"if_up:{name}").append(d["up"])
@@ -330,6 +342,11 @@ class Sampler(GObject.Object):
         mem = psutil.virtual_memory()
         s.mem = mem._replace(percent=percent(mem.total - mem.available, mem.total))
         s.swap = psutil.swap_memory()
+
+        # Graphics
+        s.gpus = [g.sample(now) for g in self.gpus]
+        busy = [g.busy for g in s.gpus if g.busy is not None]
+        s.gpu = max(busy, default=None)
 
         # Network
         stats = self._every("if_stats", 5, psutil.net_if_stats) or {}

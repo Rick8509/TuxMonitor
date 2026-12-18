@@ -4,6 +4,9 @@ All notable changes to TuxMonitor are listed here.
 
 ## Unreleased
 
+### Added
+- A GPU page: how busy your graphics are, video memory, clock, temperature and power, for AMD and Intel graphics. Other graphics, like NVIDIA's, are listed without numbers for now.
+
 ## 0.1.2 - 2026-12-18
 
 ### Fixed

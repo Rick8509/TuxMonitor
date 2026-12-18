@@ -47,7 +47,7 @@ class TuxMonitorApplication(Adw.Application):
         self.window = None
         self._save_id = 0
         self.add_main_option("page", ord("p"), GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
-                             "Open a page: overview, processes, cpu, memory, storage, network, sensors, system",
+                             "Open a page: overview, processes, cpu, memory, gpu, storage, network, sensors, system",
                              "PAGE")
         self.add_main_option("version", ord("v"), GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
                              "Show version and exit", None)

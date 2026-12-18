@@ -41,6 +41,7 @@ TuxMonitor comes in two parts that work together:
 - **Processes**: sort, search, and show all processes or only yours; end, kill, stop and continue them (asks for your password when needed); double-click one for details like its command line, open files and connections
 - **CPU**: total and kernel load, frequency, load average, context switches and a tile per thread
 - **Memory**: what your memory is used for, swap, history and the biggest users
+- **GPU**: how busy your graphics are, video memory, clock, temperature and power (AMD and Intel graphics)
 - **Storage**: read and write speed, space used on every drive, and activity per disk
 - **Network**: download and upload speed, totals, and each network device's addresses and link speed
 - **Sensors**: every temperature sensor, grouped by chip, plus fans and battery
@@ -123,7 +124,7 @@ This installs TuxMonitor in your home folder (`~/.local`), so no admin password 
 |---|---|
 | See the dashboard | Left-click the top bar widget |
 | Open the app | Right-click the widget, or open **TuxMonitor** from your apps |
-| Jump to a page | Click a card in the dropdown, or run `tuxmonitor --page cpu` (overview, processes, cpu, memory, storage, network, sensors, system) |
+| Jump to a page | Click a card in the dropdown, or run `tuxmonitor --page cpu` (overview, processes, cpu, memory, gpu, storage, network, sensors, system) |
 | Change the widget | The gear button in the dropdown, or the Extensions app |
 
 <details>
@@ -131,7 +132,7 @@ This installs TuxMonitor in your home folder (`~/.local`), so no admin password 
 
 | Action | Shortcut |
 |---|---|
-| Go to a page | `Ctrl+1` … `Ctrl+8` |
+| Go to a page | `Ctrl+1` … `Ctrl+9` |
 | Search processes | `Ctrl+F` |
 | Pause or continue live updates | `Ctrl+P` |
 | End the selected process | `Delete` |

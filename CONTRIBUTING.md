@@ -57,10 +57,12 @@ extension/              The top bar widget (GNOME Shell extension, GJS)
 app/tuxmonitor/         The app (Python, GTK 4 + libadwaita)
   application.py          start-up, command line, About, settings file
   sampler.py              collects the numbers in the background (psutil)
+  gpu.py                  reads graphics chips (AMD, Intel) from /sys
   window.py               the window, sidebar and navigation
   widgets.py              charts, rings and bars, drawn with GTK's snapshot API
-  pages/                  one file per page: overview, processes, cpu, memory, storage, network, sensors, system
+  pages/                  one file per page: overview, processes, cpu, memory, gpu, storage, network, sensors, system
   util.py                 number formatting and colours
+app/tests/              The app's tests, with made-up copies of the files drivers write
 data/                   The app's desktop file, icon and app store information (AppStream)
 install.sh, uninstall.sh  Install for the current user (no root)
 scripts/release.py      Raises the version and moves the changelog notes for a release (docs/RELEASING.md)
@@ -80,7 +82,7 @@ Run these before you push. GitHub runs the same ones (**Checks**) on every push 
 
 ```bash
 make check        # JavaScript syntax, settings schema, metadata, Python syntax, shell scripts, desktop file,
-                  # app store file, the release tool's tests, and that every file has the same version
+                  # app store file, the release tool's and the app's tests, and that every file has the same version
 ```
 
 GitHub also builds the `.deb` and `.rpm`, installs each one on a clean Ubuntu and Fedora, starts the app and removes it again (the **Packages** check). To build them yourself: `make packages` (the `.rpm` needs `sudo apt install rpm`); they end up in `dist/`. To try your changes as an installed package, use `make test-build`, which gives the `.deb` its own version (see [docs/RELEASING.md](docs/RELEASING.md#trying-the-code-before-a-release)).

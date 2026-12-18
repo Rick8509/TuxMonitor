@@ -15,8 +15,8 @@
 
   <description>
     <p>
-      TuxMonitor is a live system monitor for Linux. It shows CPU, memory, disks, network,
-      temperatures and processes, updated every second.
+      TuxMonitor is a live system monitor for Linux. It shows CPU, memory, graphics, disks,
+      network, temperatures and processes, updated every second.
     </p>
     <p>
       On GNOME, a small widget in the top bar keeps the numbers in view. Click it for a
@@ -29,6 +29,7 @@
       <li>Processes: sort, search, end, kill, stop and continue, with details for each one</li>
       <li>CPU load, frequency and a tile per thread</li>
       <li>Memory and swap, and what uses the most</li>
+      <li>How busy AMD and Intel graphics are, with video memory, clock and temperature</li>
       <li>Read and write speed and free space for every drive</li>
       <li>Download and upload speed for each network device</li>
       <li>Every temperature sensor, fans and battery</li>

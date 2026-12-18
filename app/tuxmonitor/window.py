@@ -5,6 +5,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from . import APP_ID, APP_NAME
 from .pages.cpu import CpuPage
+from .pages.gpu import GpuPage
 from .pages.memory import MemoryPage
 from .pages.network import NetworkPage
 from .pages.overview import OverviewPage
@@ -15,7 +16,7 @@ from .pages.system import SystemPage
 from .util import fmt_rate
 from .widgets import Chart
 
-PAGE_ORDER = ["overview", "processes", "cpu", "memory", "storage", "network", "sensors", "system"]
+PAGE_ORDER = ["overview", "processes", "cpu", "memory", "gpu", "storage", "network", "sensors", "system"]
 
 
 class TuxMonitorWindow(Adw.ApplicationWindow):
@@ -39,6 +40,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
             "processes": ProcessesPage(sampler, self.toast),
             "cpu": CpuPage(sampler),
             "memory": MemoryPage(sampler),
+            "gpu": GpuPage(sampler),
             "storage": StoragePage(sampler),
             "network": NetworkPage(sampler),
             "sensors": SensorsPage(sampler),
@@ -259,6 +261,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         v["processes"].set_label(str(snap.nprocs))
         v["cpu"].set_label(f"{snap.cpu:.0f}%")
         v["memory"].set_label(f"{snap.mem.percent:.0f}%")
+        v["gpu"].set_label(f"{snap.gpu:.0f}%" if snap.gpu is not None else "")
         root = next((p for p in snap.partitions if p["mount"] == "/"), None)
         v["storage"].set_label(f"{root['percent']:.0f}%" if root else "")
         v["network"].set_label(f"↓{fmt_rate(snap.net_down).replace(' ', '')}" if snap.net_down >= 1000 else "")
