@@ -19,7 +19,9 @@ from typing import Any
 import psutil
 from gi.repository import GLib, GObject
 
+from . import battery as batteries
 from . import gpu as graphics
+from .battery import Battery
 
 VIRTUAL_IFACE = re.compile(r"^(lo|veth|docker|br-|virbr|vnet|tun|tap|wg|zt|tailscale|vmnet|vboxnet|cni|flannel|kube)")
 PHYSICAL_DISK = re.compile(r"^(sd[a-z]+|nvme\d+n\d+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|mmcblk\d+)$")
@@ -27,7 +29,6 @@ SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "efivarfs", "fuse.snapfus
 CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "soc_thermal", "thinkpad", "acpitz")
 
 HISTORY_SIZE = 120
-POWER_SUPPLY = "/sys/class/power_supply"
 
 CLOCK_TICKS = os.sysconf("SC_CLK_TCK")
 PF_KTHREAD = 0x00200000  # in the flags of /proc/<pid>/stat
@@ -102,14 +103,6 @@ class History(deque):
     @property
     def last(self) -> float:
         return self[-1] if self else 0.0
-
-
-@dataclass
-class Battery:
-    percent: float
-    secsleft: int
-    power_plugged: bool | None
-    status: str  # "Charging", "Discharging", "Not charging", "Full" or "Unknown"
 
 
 @dataclass
@@ -405,18 +398,11 @@ class Sampler(GObject.Object):
         b = psutil.sensors_battery()
         if b is None:
             return None
+        battery = Battery(b.percent, b.secsleft, b.power_plugged, "Unknown")
         # psutil only says whether it's plugged in (and on some laptops not even
-        # that), so read what the same battery is doing.
-        try:
-            names = [n for n in os.listdir(POWER_SUPPLY) if n.startswith("BAT") or "battery" in n.lower()]
-            with open(f"{POWER_SUPPLY}/{min(names)}/status") as f:
-                status = f.read().strip()
-        except (OSError, ValueError):
-            status = "Unknown"
-        plugged = b.power_plugged
-        if plugged is None and status in ("Charging", "Not charging", "Full"):
-            plugged = True
-        return Battery(b.percent, b.secsleft, plugged, status)
+        # that), so read what the battery is doing, and how worn it is.
+        path = batteries.find()
+        return batteries.details(path, battery) if path else battery
 
     @staticmethod
     def _partitions() -> list[dict]:

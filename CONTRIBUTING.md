@@ -58,11 +58,12 @@ app/tuxmonitor/         The app (Python, GTK 4 + libadwaita)
   application.py          start-up, command line, About, settings file
   sampler.py              collects the numbers in the background (psutil)
   gpu.py                  reads graphics chips (AMD, Intel) from /sys
+  battery.py              reads the battery, and how worn it is, from /sys
   window.py               the window, sidebar and navigation
   widgets.py              charts, rings and bars, drawn with GTK's snapshot API
   pages/                  one file per page: overview, processes, cpu, memory, gpu, storage, network, sensors, system
   util.py                 number formatting and colours
-app/tests/              The app's tests, with made-up copies of the files drivers write
+app/tests/              The app's tests, with made-up copies of the files Linux and the drivers write
 data/                   The app's desktop file, icon and app store information (AppStream)
 install.sh, uninstall.sh  Install for the current user (no root)
 scripts/release.py      Raises the version and moves the changelog notes for a release (docs/RELEASING.md)

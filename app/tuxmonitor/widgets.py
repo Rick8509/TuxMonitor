@@ -452,6 +452,12 @@ class StatGrid(Gtk.FlowBox):
         if lbl is not None and lbl.get_label() != value:
             lbl.set_label(value)
 
+    def show(self, key: str, visible: bool):
+        """Shows or hides one value with its title."""
+        lbl = self._values.get(key)
+        if lbl is not None:
+            lbl.get_parent().get_parent().set_visible(visible)
+
 
 def big_value(css_accent: str | None = None) -> Gtk.Label:
     lbl = Gtk.Label(label="–", xalign=0)

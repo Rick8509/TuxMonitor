@@ -5,7 +5,7 @@ from gi.repository import Adw, Gtk
 
 from . import Page
 from ..util import COLORS, battery_state, fmt_duration, temp_color
-from ..widgets import (Chart, MasonryLayout, Ring, SegmentBar, Series, card, card_header, flow_append,
+from ..widgets import (Chart, MasonryLayout, Ring, SegmentBar, Series, StatGrid, card, card_header, flow_append,
                        responsive_flow)
 
 CHIP_NAMES = {
@@ -48,6 +48,7 @@ class SensorsPage(Page):
         hdr, self.temp_value = card_header("CPU temperature", "tuxmonitor-sensors-symbolic", "temp")
         self.temp_chart = Chart([Series(h("temp"), COLORS["temp"], "CPU")],
                                 min_max=60, points=120, height=150, formatter=lambda v: f"{v:.0f} °C")
+        self.temp_chart.set_vexpand(True)  # as tall as the battery card next to it
         flow_append(top, card(hdr, self.temp_chart))
 
         hdr, self.batt_value = card_header("Battery", "battery-symbolic", "good")
@@ -55,9 +56,17 @@ class SensorsPage(Page):
         # Takes the free width, so it only wraps when the card is narrow.
         self.batt_info = Gtk.Label(xalign=0, valign=Gtk.Align.CENTER, wrap=True, hexpand=True)
         self.batt_info.add_css_class("dim-label")
+        # How worn the battery is, and what it's doing
+        self.batt_stats = StatGrid(columns=2)
+        for key, title in (("health", "Health"), ("cycles", "Charge cycles"), ("holds", "Holds now / new"),
+                           ("power", "Power"), ("limit", "Charges up to"), ("model", "Model")):
+            self.batt_stats.add(key, title)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, hexpand=True, valign=Gtk.Align.CENTER)
+        right.append(self.batt_info)
+        right.append(self.batt_stats)
         body = Gtk.Box(spacing=24)
         body.append(self.batt_ring)
-        body.append(self.batt_info)
+        body.append(right)
         self.batt_card = card(hdr, body)
         flow_append(top, self.batt_card)
         self.content.append(top)
@@ -141,6 +150,19 @@ class SensorsPage(Page):
             else:
                 info = "Estimating time remaining…"
             self.batt_info.set_label(info)
+            st = self.batt_stats
+            st.set("health", "–" if b.health is None else f"{b.health:.0f}% of new")
+            st.set("cycles", "–" if b.cycles is None else f"{b.cycles:,}")
+            if b.full and b.design:
+                decimals = 1 if b.unit == "Wh" else 0
+                st.set("holds", f"{b.full:,.{decimals}f} / {b.design:,.{decimals}f} {b.unit}")
+            else:
+                st.set("holds", "–")
+            st.set("power", "–" if b.power is None else f"{b.power:.1f} W")
+            st.show("limit", b.limit is not None)
+            st.set("limit", f"{b.limit}%" if b.limit is not None else "")
+            st.show("model", bool(b.model))
+            st.set("model", b.model)
 
         fans = s.fans or {}
         self.fans_title.set_visible(bool(fans))

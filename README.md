@@ -44,7 +44,7 @@ TuxMonitor comes in two parts that work together:
 - **GPU**: how busy your graphics are, video memory, clock, temperature and power (AMD and Intel graphics)
 - **Storage**: read and write speed, space used on every drive, and activity per disk
 - **Network**: download and upload speed, totals, and each network device's addresses and link speed
-- **Sensors**: every temperature sensor, grouped by chip, plus fans and battery
+- **Sensors**: every temperature sensor, grouped by chip, plus fans, and your battery with its health (what it holds compared with when it was new) and charge cycles
 - **System**: your Linux version, kernel, desktop, CPU, graphics and memory, with **Copy system info** for bug reports
 - Point at any chart for exact values, and **Pause** to freeze the charts and look closer
 - Light and dark look, and keyboard shortcuts
