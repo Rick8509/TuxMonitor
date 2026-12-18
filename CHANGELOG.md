@@ -19,6 +19,7 @@ All notable changes to TuxMonitor are listed here.
 - Memory: the bars under “Largest processes” are long enough to compare.
 - CPU: pointing at a small chart shows a one-line readout that stays inside the chart.
 - Sensors: the battery's time left stays on one line when there is room.
+- CPU: the tiles are named “Thread 0”, “Thread 1” and so on instead of “Core”, since there is one per thread.
 
 ## 0.1.1 - 2026-12-17
 
