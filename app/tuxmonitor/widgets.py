@@ -233,21 +233,33 @@ class Chart(Gtk.Widget):
             mb.add_circle(_pt(x, y), 4)
             snapshot.append_fill(mb.to_path(), Gsk.FillRule.WINDING, _rgba(r, g, b))
 
-        markup = "\n".join(
-            f"<span foreground='#{int(r*255):02x}{int(g*255):02x}{int(b*255):02x}'>●</span> {GLib.markup_escape_text(t)}"
-            for (r, g, b), t in lines)
+        def dot(r, g, b):
+            return f"<span foreground='#{int(r*255):02x}{int(g*255):02x}{int(b*255):02x}'>●</span>"
+
         ago = f"{seconds_ago * Chart.interval:.0f}s ago" if seconds_ago else "now"
+        markup = "\n".join(f"{dot(*rgb)} {GLib.markup_escape_text(t)}" for rgb, t in lines)
         markup += f"\n<span size='small' alpha='60%'>{ago}</span>"
         layout = self.create_pango_layout(None)
         layout.set_markup(f"<span size='small' weight='600'>{markup}</span>", -1)
         tw, th = layout.get_pixel_size()
-        bw, bh = tw + 16, th + 12
+        pad_x, pad_y = 8, 6
+        if th + 2 * pad_y + 12 > h:
+            # Small charts get one line, so the readout stays inside them
+            # instead of covering the tile below.
+            markup = "  ".join(f"{dot(*rgb)} {GLib.markup_escape_text(t.rsplit('  ', 1)[-1])}" for rgb, t in lines)
+            layout.set_markup(f"<span size='small' weight='600'>{markup}  <span alpha='60%'>{ago}</span></span>", -1)
+            tw, th = layout.get_pixel_size()
+            pad_x, pad_y = 6, 3
+        bw, bh = tw + 2 * pad_x, th + 2 * pad_y
         bx = idx_x + 10 if idx_x + 10 + bw < w else idx_x - 10 - bw
-        by = 6
+        bx = max(0, min(bx, w - bw))
+        by = min(6, max(0, (h - bh) / 2))
+        snapshot.push_clip(_rect(0, 0, w, h))
         bubble = Gsk.PathBuilder.new()
         bubble.add_rounded_rect(_rounded(bx, by, bw, bh, 8))
         snapshot.append_fill(bubble.to_path(), Gsk.FillRule.WINDING, _rgba(0.08, 0.08, 0.11, 0.92))
-        _draw_layout(snapshot, layout, bx + 8, by + 6, _rgba(1, 1, 1))
+        _draw_layout(snapshot, layout, bx + pad_x, by + pad_y, _rgba(1, 1, 1))
+        snapshot.pop()
 
 
 class Ring(Gtk.Widget):

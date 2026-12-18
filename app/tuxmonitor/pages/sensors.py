@@ -52,7 +52,8 @@ class SensorsPage(Page):
 
         hdr, self.batt_value = card_header("Battery", "battery-symbolic", "good")
         self.batt_ring = Ring(COLORS["good"], size=120, thickness=11)
-        self.batt_info = Gtk.Label(xalign=0, valign=Gtk.Align.CENTER, wrap=True)
+        # Takes the free width, so it only wraps when the card is narrow.
+        self.batt_info = Gtk.Label(xalign=0, valign=Gtk.Align.CENTER, wrap=True, hexpand=True)
         self.batt_info.add_css_class("dim-label")
         body = Gtk.Box(spacing=24)
         body.append(self.batt_ring)

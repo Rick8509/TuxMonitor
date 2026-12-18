@@ -17,6 +17,8 @@ All notable changes to TuxMonitor are listed here.
 - Memory: the bar shows used, cache and free memory without overlap, and the legend matches it.
 - Memory: the swap card has a bar and legend like the memory card, instead of mostly empty space.
 - Memory: the bars under “Largest processes” are long enough to compare.
+- CPU: pointing at a small chart shows a one-line readout that stays inside the chart.
+- Sensors: the battery's time left stays on one line when there is room.
 
 ## 0.1.1 - 2026-12-17
 
