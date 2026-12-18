@@ -4,6 +4,8 @@ All notable changes to TuxMonitor are listed here.
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-18
+
 ### Fixed
 - Dropdown: the text is no longer greyed out, in the dark and the light theme.
 - Dropdown: “Top processes” fills in right away instead of staying empty until the next refresh.
