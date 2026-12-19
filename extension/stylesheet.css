@@ -17,6 +17,9 @@
   font-feature-settings: "tnum";
 }
 .tuxmonitor-panel-label-small { font-size: 0.82em; }
+/* ↓ right before its number, and a little room before the second pair (↑) */
+.tuxmonitor-panel-pair { spacing: 1px; }
+.tuxmonitor-panel-next { margin-left: 2px; }
 
 /* ---------- dropdown ---------- */
 .tuxmonitor-root-section { spacing: 10px; }
