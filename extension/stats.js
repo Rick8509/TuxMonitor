@@ -354,34 +354,6 @@ export class StatsReader {
     }
 }
 
-export function formatBytes(bytes, decimals = 1) {
-    const units = ['B', 'kB', 'MB', 'GB', 'TB'];
-    let i = 0;
-    let v = bytes;
-    // The limits are where rounding would show "1000" or "100.0".
-    while (v >= 999.5 && i < units.length - 1) {
-        v /= 1000;
-        i++;
-    }
-    return `${v.toFixed(i === 0 || v >= 99.95 ? 0 : decimals)} ${units[i]}`;
-}
-
-export function formatRate(bytes) {
-    return `${formatBytes(bytes)}/s`;
-}
-
-// Very compact form for the top bar: "1.2M", "640K", "12B".
-export function formatRateCompact(bytes) {
-    const units = ['B', 'K', 'M', 'G'];
-    let i = 0;
-    let v = bytes;
-    while (v >= 999.5 && i < units.length - 1) {
-        v /= 1000;
-        i++;
-    }
-    return `${v >= 9.95 || i === 0 ? Math.round(v) : v.toFixed(1)}${units[i]}`;
-}
-
 export function formatClock(mhz) {
     return mhz >= 1000 ? `${(mhz / 1000).toFixed(2)} GHz` : `${Math.round(mhz)} MHz`;
 }

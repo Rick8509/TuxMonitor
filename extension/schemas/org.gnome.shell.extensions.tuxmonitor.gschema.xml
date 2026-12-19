@@ -9,6 +9,10 @@
     <value nick="rings" value="0"/>
     <value nick="lines" value="1"/>
   </enum>
+  <enum id="org.gnome.shell.extensions.tuxmonitor.network-unit">
+    <value nick="bytes" value="0"/>
+    <value nick="bits" value="1"/>
+  </enum>
   <schema id="org.gnome.shell.extensions.tuxmonitor" path="/org/gnome/shell/extensions/tuxmonitor/">
     <key name="update-interval" type="d">
       <default>1.5</default>
@@ -28,6 +32,10 @@
     <key name="show-graphs" type="b"><default>false</default><summary>Show mini graphs in the top bar</summary></key>
     <key name="show-icons" type="b"><default>true</default><summary>Show icons in the top bar</summary></key>
     <key name="show-top-processes" type="b"><default>true</default><summary>Show top processes in the dropdown</summary></key>
+    <key name="network-unit" enum="org.gnome.shell.extensions.tuxmonitor.network-unit">
+      <default>'bytes'</default>
+      <summary>Network speeds in bytes (MB/s) or bits (Mb/s)</summary>
+    </key>
     <key name="dropdown-style" enum="org.gnome.shell.extensions.tuxmonitor.dropdown-style">
       <default>'rings'</default>
       <summary>Dropdown graph style: rings or line graphs</summary>

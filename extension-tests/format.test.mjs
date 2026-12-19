@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Sizes and speeds as GNOME writes them, in the top bar and the dropdown.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {formatBytes, formatRate, formatRateCompact} from '../extension/format.js';
+
+test('sizes use decimal units and move on at 1000', () => {
+    assert.equal(formatBytes(361), '361 B');
+    assert.equal(formatBytes(1000), '1.0 kB');
+    assert.equal(formatBytes(999_499), '999 kB');
+    assert.equal(formatBytes(999_500), '1.0 MB');
+    assert.equal(formatBytes(12_345_678), '12.3 MB');
+    assert.equal(formatBytes(15e9, 0), '15 GB');
+});
+
+test('speeds in bytes or bits', () => {
+    assert.equal(formatRate(1500), '1.5 kB/s');
+    assert.equal(formatRate(1500, true), '12.0 kb/s');
+    assert.equal(formatRate(125_000, true), '1.0 Mb/s');
+    assert.equal(formatRate(100, true), '800 b/s');
+    assert.equal(formatRate(0), '0 B/s');
+});
+
+test('the top bar starts at kilo', () => {
+    assert.equal(formatRateCompact(0), '0kB');
+    assert.equal(formatRateCompact(40), '0kB');
+    assert.equal(formatRateCompact(361), '0.4kB');
+    assert.equal(formatRateCompact(9_940), '9.9kB');
+    assert.equal(formatRateCompact(9_960), '10kB');
+    assert.equal(formatRateCompact(361_000), '361kB');
+    assert.equal(formatRateCompact(999_400), '999kB');
+    assert.equal(formatRateCompact(999_600), '1.0MB');
+    assert.equal(formatRateCompact(1_234_567_890), '1.2GB');
+});
+
+test('the top bar in bits', () => {
+    assert.equal(formatRateCompact(361, true), '2.9kb');
+    assert.equal(formatRateCompact(125_000, true), '1.0Mb');
+    assert.equal(formatRateCompact(12_500_000, true), '100Mb');
+});

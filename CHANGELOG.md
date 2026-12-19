@@ -6,9 +6,11 @@ All notable changes to TuxMonitor are listed here.
 
 ### Added
 - Top bar: a right-click menu with Open TuxMonitor, Processes, Widget Settings and Quit TuxMonitor. Quit takes the widget out of the top bar (it stops all its work, alerts too) and closes the app. Opening the app brings the widget back, and so does the new “Show in top bar” switch in the widget's settings. The Menu key or Shift+F10 opens the menu from the keyboard.
+- Network speeds in bits (kb/s, Mb/s) as well as bytes (kB/s, MB/s): “Network speed” in the widget's settings, and main menu → Network Speed in the app. Bytes stay the default, as in GNOME. Disk speeds and amounts of data are always in bytes.
 
 ### Changed
 - Top bar: right-click opens that menu instead of the app. Open TuxMonitor is its first item.
+- Top bar: speeds start at kilo, like other monitors (“0.4kB” instead of “361B”, which changed every second), and say what they count: kB and MB for bytes (kb and Mb in bits) instead of K and M. Units are decimal, as GNOME writes them: 1 kB = 1000 bytes, and 1000 kB shows as 1.0 MB.
 
 ## 0.2.0 - 2026-12-18
 

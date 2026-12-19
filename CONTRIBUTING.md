@@ -52,6 +52,7 @@ extension/              The top bar widget (GNOME Shell extension, GJS)
   extension.js            the widget, the dropdown, the right-click menu and Quit
   stats.js                small readers for /proc and /sys
   alerts.js               when to send an alert (no GNOME imports, so it can be tested with Node)
+  format.js               sizes and speeds as GNOME writes them, in bytes or bits (also tested with Node)
   prefs.js                the widget's settings window
   schemas/                the widget's settings (GSettings)
   stylesheet.css          the widget's look

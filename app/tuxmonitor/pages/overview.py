@@ -4,7 +4,7 @@ from __future__ import annotations
 from gi.repository import Gtk, Pango
 
 from . import Page
-from ..util import COLORS, battery_state, fmt_bytes, fmt_duration, fmt_rate, temp_color, usage_color
+from ..util import COLORS, battery_state, fmt_bytes, fmt_duration, fmt_net_rate, fmt_rate, temp_color, usage_color
 from ..widgets import Chart, Ring, Series, StatGrid, card, card_header, flow_append, legend_dot, responsive_flow
 
 
@@ -75,7 +75,7 @@ class OverviewPage(Page):
         hdr, self.net_value = card_header("Network", "tuxmonitor-network-symbolic", "down")
         self.net_chart = Chart([Series(h("down"), COLORS["down"], "Down"),
                                 Series(h("up"), COLORS["up"], "Up")],
-                               min_max=10_000, formatter=fmt_rate)
+                               min_max=10_000, formatter=fmt_net_rate)
         legend = Gtk.Box(spacing=16)
         self.net_down_legend = legend_dot(COLORS["down"], "Down")
         self.net_up_legend = legend_dot(COLORS["up"], "Up")
@@ -176,9 +176,9 @@ class OverviewPage(Page):
         self.cpu_detail.set_label(f"user {s.cpu_user:.0f}% · sys {s.cpu_system:.0f}% · iowait {s.cpu_iowait:.0f}%")
         self.mem_value.set_label(f"{s.mem.percent:.0f}%")
         self.mem_detail.set_label(f"swap {fmt_bytes(s.swap.used)} / {fmt_bytes(s.swap.total)}")
-        self.net_value.set_label(f"↓ {fmt_rate(s.net_down)}  ↑ {fmt_rate(s.net_up)}")
-        self.net_down_legend.label.set_label(f"Down {fmt_rate(s.net_down)}")
-        self.net_up_legend.label.set_label(f"Up {fmt_rate(s.net_up)}")
+        self.net_value.set_label(f"↓ {fmt_net_rate(s.net_down)}  ↑ {fmt_net_rate(s.net_up)}")
+        self.net_down_legend.label.set_label(f"Down {fmt_net_rate(s.net_down)}")
+        self.net_up_legend.label.set_label(f"Up {fmt_net_rate(s.net_up)}")
         self.disk_value.set_label(f"{fmt_rate(s.disk_read + s.disk_write)}")
         self.disk_read_legend.label.set_label(f"Read {fmt_rate(s.disk_read)}")
         self.disk_write_legend.label.set_label(f"Write {fmt_rate(s.disk_write)}")

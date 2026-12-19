@@ -36,6 +36,7 @@ TuxMonitor comes in two parts that work together:
 - Alerts when the CPU stays hot (on at first) or busy (off at first), at limits you choose; click one to open the app
 - A right-click menu: open the app or its Processes page, the widget's settings, or **Quit TuxMonitor** to hide the widget until you open the app again
 - Settings for icons, position in the top bar (left, center or right), order and refresh rate
+- Network speed in bytes (kB/s, MB/s, as GNOME shows it) or in bits (kb/s, Mb/s, as internet providers write it): **Network speed** in the widget's settings
 - Light on your computer: reads `/proc` and `/sys` directly, and only looks at processes while the dropdown is open, or to name the busiest program in an alert
 
 ### The app
@@ -49,6 +50,7 @@ TuxMonitor comes in two parts that work together:
 - **Sensors**: every temperature sensor, grouped by chip, plus fans, and your battery with its health (what it holds compared with when it was new) and charge cycles
 - **System**: your Linux version, kernel, desktop, CPU, graphics and memory, with **Copy system info** for bug reports
 - Point at any chart for exact values, and **Pause** to freeze the charts and look closer
+- Network speeds in bytes (MB/s) or bits (Mb/s): main menu → **Network Speed**
 - Light and dark look, and keyboard shortcuts
 - Tells you when a new version is out: once a day the app asks GitHub which version is the latest, and a card at the bottom of the sidebar says when there's a newer one, with **Get It** (its release page) and ✕ (hide it until the next version). **Check Now** and **Check Once a Day** are in the main menu.
 
@@ -147,7 +149,7 @@ This installs TuxMonitor in your home folder (`~/.local`), so no admin password 
 
 ## Your settings
 
-The app keeps its settings (last page, window size, refresh rate, the last version check) in `~/.config/tuxmonitor/settings.json`. GNOME stores the widget's settings under `/org/gnome/shell/extensions/tuxmonitor/`.
+The app keeps its settings (last page, window size, refresh rate, network speed unit, the last version check) in `~/.config/tuxmonitor/settings.json`. GNOME stores the widget's settings under `/org/gnome/shell/extensions/tuxmonitor/`.
 
 The only thing TuxMonitor asks the internet is whether a new version is out: once a day the app asks GitHub for the latest TuxMonitor release. Only that question is sent; GitHub sees the address it comes from and “TuxMonitor/” with the app's version. To turn it off, open the main menu and uncheck **Check Once a Day**. The top bar widget never asks.
 

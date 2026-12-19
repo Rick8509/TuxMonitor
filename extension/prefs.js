@@ -94,6 +94,17 @@ export default class TuxMonitorPreferences extends ExtensionPreferences {
         page.add(look);
         addSwitch(look, 'show-icons', _('Icons'));
 
+        const units = ['bytes', 'bits'];
+        const unitRow = new Adw.ComboRow({
+            title: _('Network speed'),
+            subtitle: _('In bytes per second, as GNOME shows it, or in bits, as internet providers write it'),
+            model: Gtk.StringList.new([_('Bytes (MB/s)'), _('Bits (Mb/s)')]),
+        });
+        unitRow.selected = Math.max(0, units.indexOf(settings.get_string('network-unit')));
+        unitRow.connect('notify::selected', () =>
+            settings.set_string('network-unit', units[unitRow.selected]));
+        look.add(unitRow);
+
         const positions = ['left', 'center', 'right'];
         const posRow = new Adw.ComboRow({
             title: _('Position'),

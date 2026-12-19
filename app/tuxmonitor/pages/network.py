@@ -4,7 +4,7 @@ from __future__ import annotations
 from gi.repository import Adw, Gtk, Pango
 
 from . import Page
-from ..util import COLORS, fmt_bytes, fmt_rate
+from ..util import COLORS, fmt_bytes, fmt_net_rate
 from ..widgets import Chart, Series, StatGrid, big_value, card, card_header, legend_dot
 
 
@@ -31,7 +31,7 @@ class NetworkPage(Page):
             setattr(self, f"{attr}_value", v)
         self.chart = Chart([Series(h("down"), COLORS["down"], "Down"),
                             Series(h("up"), COLORS["up"], "Up")],
-                           min_max=10_000, points=120, height=200, formatter=fmt_rate)
+                           min_max=10_000, points=120, height=200, formatter=fmt_net_rate)
         legend = Gtk.Box(spacing=16)
         legend.append(legend_dot(COLORS["down"], "Download"))
         legend.append(legend_dot(COLORS["up"], "Upload"))
@@ -81,8 +81,8 @@ class NetworkPage(Page):
         return self.rows[name]
 
     def update(self, s):
-        self.down_value.set_label(fmt_rate(s.net_down))
-        self.up_value.set_label(fmt_rate(s.net_up))
+        self.down_value.set_label(fmt_net_rate(s.net_down))
+        self.up_value.set_label(fmt_net_rate(s.net_up))
         self.chart.queue_draw()
         sd, su = self.sampler.session_start
         self.stats.set("boot_down", fmt_bytes(s.net_total_down))
@@ -98,7 +98,7 @@ class NetworkPage(Page):
                 continue
             state = "Connected" if d["isup"] else "Down"
             row.set_subtitle(state + ("  ·  virtual" if d["virtual"] else ""))
-            rate.set_label(f"↓ {fmt_rate(d['down'])}   ↑ {fmt_rate(d['up'])}")
+            rate.set_label(f"↓ {fmt_net_rate(d['down'])}   ↑ {fmt_net_rate(d['up'])}")
             addrs = [a for fam, a in d["addrs"] if fam in ("AF_INET", "AF_INET6")]
             mac = next((a for fam, a in d["addrs"] if fam == "AF_PACKET"), "")
             details["addrs"].set_subtitle("\n".join(addrs + ([f"MAC {mac}"] if mac else [])) or "None")

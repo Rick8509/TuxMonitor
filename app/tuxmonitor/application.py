@@ -13,7 +13,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import APP_ID, APP_NAME, __version__  # noqa: E402
+from . import APP_ID, APP_NAME, __version__, util  # noqa: E402
 from .sampler import Sampler  # noqa: E402
 from .updates import Checker, is_newer  # noqa: E402
 
@@ -76,6 +76,11 @@ class TuxMonitorApplication(Adw.Application):
         interval = str(float(self.config.get("interval", 1.0)))
         act = Gio.SimpleAction.new_stateful("interval", GLib.VariantType.new("s"), GLib.Variant("s", interval))
         act.connect("activate", self._on_interval)
+        self.add_action(act)
+        unit = "bits" if self.config.get("network_unit") == "bits" else "bytes"
+        util.NET_BITS = unit == "bits"
+        act = Gio.SimpleAction.new_stateful("network-unit", GLib.VariantType.new("s"), GLib.Variant("s", unit))
+        act.connect("activate", self._on_network_unit)
         self.add_action(act)
         # A new version is out (updates.py)
         check = Gio.SimpleAction.new_stateful("check-updates", None, GLib.Variant("b", self.updates.enabled))
@@ -149,6 +154,15 @@ class TuxMonitorApplication(Adw.Application):
         self.config["interval"] = seconds
         self.save_soon()
         self.sampler.set_interval(seconds)
+
+    def _on_network_unit(self, action, value):
+        """Network speeds in bytes (MB/s) or bits (Mb/s)."""
+        action.set_state(value)
+        self.config["network_unit"] = value.get_string()
+        self.save_soon()
+        util.NET_BITS = value.get_string() == "bits"
+        if self.window is not None:
+            self.window.redraw()
 
     def _on_check_updates(self, action, value):
         action.set_state(value)

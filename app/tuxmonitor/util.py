@@ -26,8 +26,17 @@ def hex_to_rgb(color: str) -> tuple[float, float, float]:
     return tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))  # type: ignore[return-value]
 
 
-def fmt_bytes(n: float, decimals: int = 1) -> str:
-    units = ["B", "kB", "MB", "GB", "TB", "PB"]
+# Sizes and speeds as GNOME writes them (GLib's g_format_size): decimal
+# units, 1 kB = 1000 B, the next unit from 1000 on.
+BYTES = ("B", "kB", "MB", "GB", "TB", "PB")
+BITS = ("b", "kb", "Mb", "Gb", "Tb", "Pb")
+
+# Network speeds in bytes (MB/s, the default) or bits (Mb/s): main menu →
+# Network Speed.
+NET_BITS = False
+
+
+def _fmt(n: float, units, decimals: int) -> str:
     v = float(n)
     i = 0
     # The limits are where rounding would show "1000" or "100.0".
@@ -37,8 +46,23 @@ def fmt_bytes(n: float, decimals: int = 1) -> str:
     return f"{v:.0f} {units[i]}" if i == 0 or v >= 99.95 else f"{v:.{decimals}f} {units[i]}"
 
 
+def fmt_bytes(n: float, decimals: int = 1) -> str:
+    return _fmt(n, BYTES, decimals)
+
+
 def fmt_rate(n: float) -> str:
     return f"{fmt_bytes(n)}/s"
+
+
+def fmt_net_rate(n: float, short: bool = False) -> str:
+    """A network speed (n in bytes per second): "1.2 MB/s", or "9.6 Mb/s"
+    in bits. ``short`` is for the sidebar: "1.2MB/s", and nothing below a
+    kilo, since single bytes change every second."""
+    value, units = (n * 8, BITS) if NET_BITS else (n, BYTES)
+    if short and value < 999.5:
+        return ""
+    text = f"{_fmt(value, units, 1)}/s"
+    return text.replace(" ", "") if short else text
 
 
 def fmt_pct(v: float, decimals: int = 0) -> str:

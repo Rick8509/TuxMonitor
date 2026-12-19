@@ -13,7 +13,7 @@ from .pages.processes import ProcessesPage
 from .pages.sensors import SensorsPage
 from .pages.storage import StoragePage
 from .pages.system import SystemPage
-from .util import fmt_rate
+from .util import fmt_net_rate
 from .widgets import Chart
 
 PAGE_ORDER = ["overview", "processes", "cpu", "memory", "gpu", "storage", "network", "sensors", "system"]
@@ -52,6 +52,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         self.sidebar_list.add_css_class("navigation-sidebar")
         self.sidebar_values: dict[str, Gtk.Label] = {}
         self._rows: dict[str, Gtk.ListBoxRow] = {}
+        self._snap = None  # the last readings, for redraw()
         for i, key in enumerate(PAGE_ORDER):
             page = self.pages[key]
             box = Gtk.Box(spacing=12)
@@ -111,6 +112,10 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         for label, value in (("0.5 seconds", "0.5"), ("1 second", "1.0"), ("2 seconds", "2.0"), ("5 seconds", "5.0")):
             rate.append(label, f"app.interval::{value}")
         menu.append_submenu("Refresh Rate", rate)
+        units = Gio.Menu()
+        units.append("Bytes (MB/s)", "app.network-unit::bytes")
+        units.append("Bits (Mb/s)", "app.network-unit::bits")
+        menu.append_submenu("Network Speed", units)
         versions = Gio.Menu()
         versions.append("Check Once a Day", "app.check-updates")
         versions.append("Check Now", "app.check-now")
@@ -310,7 +315,13 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
 
     # ---------- updates ----------
 
+    def redraw(self):
+        """Shows the last readings again, e.g. in other units (also while paused)."""
+        if self._snap is not None:
+            self._on_update(None, self._snap)
+
     def _on_update(self, _sampler, snap):
+        self._snap = snap
         Chart.interval = self.sampler.interval
         v = self.sidebar_values
         v["processes"].set_label(str(snap.nprocs))
@@ -319,7 +330,8 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         v["gpu"].set_label(f"{snap.gpu:.0f}%" if snap.gpu is not None else "")
         root = next((p for p in snap.partitions if p["mount"] == "/"), None)
         v["storage"].set_label(f"{root['percent']:.0f}%" if root else "")
-        v["network"].set_label(f"↓{fmt_rate(snap.net_down).replace(' ', '')}" if snap.net_down >= 1000 else "")
+        down = fmt_net_rate(snap.net_down, short=True)
+        v["network"].set_label(f"↓{down}" if down else "")
         v["sensors"].set_label(f"{snap.cpu_temp:.0f}°" if snap.cpu_temp is not None else "")
         self._update_footer()
 

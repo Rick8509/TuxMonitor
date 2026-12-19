@@ -21,7 +21,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension, gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Watch} from './alerts.js';
-import {StatsReader, History, formatBytes, formatRate, formatRateCompact, formatClock, formatDuration} from './stats.js';
+import {formatBytes, formatRate, formatRateCompact} from './format.js';
+import {StatsReader, History, formatClock, formatDuration} from './stats.js';
 
 const APP_ID = 'io.github.Rick8509.TuxMonitor';
 // Where the running app answers on the session bus (GApplication).
@@ -443,6 +444,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             'changed::show-graphs', () => this._applyPanelSettings(),
             'changed::show-top-processes', () => this._applyMenuSettings(),
             'changed::dropdown-style', () => this._applyMenuSettings(),
+            'changed::network-unit', () => this._applyUnits(),
             this);
 
         this.menu.connect('open-state-changed', (_m, open) => {
@@ -462,6 +464,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             }
         });
 
+        this._applyUnits();
         this._applyPanelSettings();
         this._applyMenuSettings();
         this._tick();
@@ -525,12 +528,12 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             network: new PanelItem({
                 gicon: this._icons.network, color: COLORS.down,
                 series: [{history: P.down, color: COLORS.down}, {history: P.up, color: COLORS.up}],
-                minMax: 20_000, widest: '↓999M ↑999M', labelClass: 'tuxmonitor-panel-label-small',
+                minMax: 20_000, widest: '↓999MB ↑999MB', labelClass: 'tuxmonitor-panel-label-small',
             }),
             disk: new PanelItem({
                 gicon: this._icons.storage, color: COLORS.read,
                 series: [{history: P.read, color: COLORS.read}, {history: P.write, color: COLORS.write}],
-                minMax: 100_000, widest: 'R999M W999M', labelClass: 'tuxmonitor-panel-label-small',
+                minMax: 100_000, widest: 'R999MB W999MB', labelClass: 'tuxmonitor-panel-label-small',
             }),
             temp: new PanelItem({
                 gicon: this._icons.sensors, color: COLORS.temp,
@@ -723,6 +726,14 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._updatePanel();
     }
 
+    // Network speeds in bytes (MB/s) or bits (Mb/s).
+    _applyUnits() {
+        this._netBits = this._settings.get_string('network-unit') === 'bits';
+        this._updatePanel();
+        if (this.menu.isOpen)
+            this._updateMenu();
+    }
+
     _applyMenuSettings() {
         this._procSection.visible = this._settings.get_boolean('show-top-processes');
         const rings = this._settings.get_string('dropdown-style') === 'rings';
@@ -794,7 +805,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         it.cpu.label.text = `${Math.round(this._cpu)}%`;
         it.memory.label.text = `${Math.round(this._mem.percent)}%`;
         it.gpu.label.text = this._gpu === null ? 'n/a' : `${Math.round(this._gpu)}%`;
-        it.network.label.text = `↓${formatRateCompact(this._net.down)} ↑${formatRateCompact(this._net.up)}`;
+        const bits = this._netBits;
+        it.network.label.text = `↓${formatRateCompact(this._net.down, bits)} ↑${formatRateCompact(this._net.up, bits)}`;
         it.disk.label.text = `R${formatRateCompact(this._disk.read)} W${formatRateCompact(this._disk.write)}`;
         if (this._temp !== null) {
             it.temp.label.text = `${Math.round(this._temp)}°`;
@@ -845,8 +857,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             } else {
                 R.temp.set(0, 'n/a', _('no sensor'));
             }
-            this._netDown.text = `↓ ${formatRate(this._net.down)}`;
-            this._netUp.text = `↑ ${formatRate(this._net.up)}`;
+            this._netDown.text = `↓ ${formatRate(this._net.down, this._netBits)}`;
+            this._netUp.text = `↑ ${formatRate(this._net.up, this._netBits)}`;
         }
 
         c.cpu.value.text = `${Math.round(this._cpu)}%`;
@@ -857,8 +869,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         c.memory.value.text = `${Math.round(this._mem.percent)}%`;
         c.memory.subtitle.text = _('%s of %s').format(formatBytes(this._mem.used), formatBytes(this._mem.total));
 
-        c.network.value.text = formatRate(this._net.down);
-        c.network.subtitle.text = formatRate(this._net.up);
+        c.network.value.text = formatRate(this._net.down, this._netBits);
+        c.network.subtitle.text = formatRate(this._net.up, this._netBits);
 
         if (this._gpu !== null) {
             c.gpu.value.text = `${Math.round(this._gpu)}%`;
