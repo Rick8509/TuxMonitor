@@ -77,7 +77,7 @@ Good to know:
 
 - The review guidelines are at [gjs.guide](https://gjs.guide/extensions/review-guidelines/review-guidelines.html). Reviewers read the code and may ask you to explain parts of it. They reject extensions that look AI-generated, for example with unnecessary code, made-up functions or comments written for an AI, and expect the developer to understand every line.
 - The site only accepts GNOME versions that are out. When a new GNOME comes out, try the widget on it first, then add its number to `shell-version` in `extension/metadata.json` and release a patch.
-- People who install only the widget get a message with the address of this repository when they right-click it, since the app isn't there.
+- People who install only the widget get a message with the address of this repository when they choose Open TuxMonitor in its right-click menu, since the app isn't there.
 
 ## Before you release
 

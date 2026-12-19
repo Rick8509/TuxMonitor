@@ -3,7 +3,7 @@
 //
 //  • Top bar: compact live readouts (CPU, memory, network, disk, temperature)
 //  • Left-click: a glanceable live dashboard dropdown
-//  • Right-click: opens the full TuxMonitor desktop app
+//  • Right-click: a menu: open the TuxMonitor app, the widget's settings, or quit
 
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
@@ -13,6 +13,7 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import Cairo from 'cairo';
 
+import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -23,6 +24,8 @@ import {Watch} from './alerts.js';
 import {StatsReader, History, formatBytes, formatRate, formatRateCompact, formatClock, formatDuration} from './stats.js';
 
 const APP_ID = 'io.github.Rick8509.TuxMonitor';
+// Where the running app answers on the session bus (GApplication).
+const APP_PATH = `/${APP_ID.replaceAll('.', '/')}`;
 const VERTICAL = Clutter.Orientation.VERTICAL;
 
 // Accent palette, shared with the desktop app.
@@ -326,13 +329,16 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._stats = new StatsReader();
         this._timer = 0;
         this._firstProcsTimer = 0;
+        this._quitId = 0;
         this._ticks = 0;
         this._lastTime = 0;
         this._root = this._stats.rootUsage();
         this._watches = {temperature: new Watch(), cpu: new Watch()};
         this._alertSource = null;
 
-        // Split left-click (dropdown) from right-click (open the app).
+        this._buildContextMenu();
+
+        // Split left-click (dropdown) from right-click (the menu).
         if (this._clickGesture && Clutter.ClickGesture) {
             // GNOME 49+: replace the stock gesture, which toggles the menu
             // for every mouse button.
@@ -342,7 +348,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
                 const button = gesture.get_button();
                 if (button === Clutter.BUTTON_SECONDARY) {
                     this.menu.close();
-                    this.launchApp();
+                    this._contextMenu.toggle();
                 } else if (button === Clutter.BUTTON_PRIMARY) {
                     this.menu.toggle();
                 }
@@ -355,12 +361,37 @@ class TuxMonitorIndicator extends PanelMenu.Button {
                 if (event.type() === Clutter.EventType.BUTTON_PRESS &&
                     event.get_button() === Clutter.BUTTON_SECONDARY) {
                     this.menu.close();
-                    this.launchApp();
+                    this._contextMenu.toggle();
                     return Clutter.EVENT_STOP;
                 }
                 return Clutter.EVENT_PROPAGATE;
             });
         }
+
+        // While one menu is open, its grab gets the clicks: a click on the
+        // widget with the other button switches to the other menu at once.
+        const switchOnClick = (menu, button, other) => menu.actor.connect('captured-event', (_actor, event) => {
+            if (event.type() !== Clutter.EventType.BUTTON_PRESS || event.get_button() !== button ||
+                !this.contains(global.stage.get_event_actor(event)))
+                return Clutter.EVENT_PROPAGATE;
+            menu.close(BoxPointer.PopupAnimation.NONE);
+            other.open(BoxPointer.PopupAnimation.FULL);
+            return Clutter.EVENT_STOP;
+        });
+        switchOnClick(this.menu, Clutter.BUTTON_SECONDARY, this._contextMenu);
+        switchOnClick(this._contextMenu, Clutter.BUTTON_PRIMARY, this.menu);
+
+        // The Menu key or Shift+F10 opens the menu from the keyboard.
+        this.connect('key-press-event', (_actor, event) => {
+            const symbol = event.get_key_symbol();
+            const shift = (event.get_state() & Clutter.ModifierType.SHIFT_MASK) !== 0;
+            if (symbol !== Clutter.KEY_Menu && !(shift && symbol === Clutter.KEY_F10))
+                return Clutter.EVENT_PROPAGATE;
+            this.menu.close();
+            this._contextMenu.open(BoxPointer.PopupAnimation.FULL);
+            this._contextMenu.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+            return Clutter.EVENT_STOP;
+        });
 
         const icon = name => Gio.icon_new_for_string(`${ext.path}/icons/${name}-symbolic.svg`);
         this._icons = {
@@ -438,6 +469,39 @@ class TuxMonitorIndicator extends PanelMenu.Button {
     }
 
     /* ---------- construction ---------- */
+
+    _buildContextMenu() {
+        // Its own manager: the top bar's would open this menu instead of the
+        // dropdown when the pointer moves over the widget from another menu.
+        this._contextMenu = new PopupMenu.PopupMenu(this, 0.5, St.Side.TOP);
+        this._contextMenu.actor.add_style_class_name('panel-menu');
+        this._contextMenuManager = new PopupMenu.PopupMenuManager(this);
+        this._contextMenuManager.addMenu(this._contextMenu);
+        Main.uiGroup.add_child(this._contextMenu.actor);
+        this._contextMenu.actor.hide();
+        // Lit up while open, like with the dropdown.
+        this._contextMenu.connect('open-state-changed', (_menu, open) => {
+            if (open)
+                this.add_style_pseudo_class('active');
+            else
+                this.remove_style_pseudo_class('active');
+        });
+
+        this._contextMenu.addAction(_('Open TuxMonitor'), () => this.launchApp());
+        this._contextMenu.addAction(_('Processes'), () => this.launchApp('processes'));
+        this._contextMenu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._contextMenu.addAction(_('Widget Settings'), () => this._ext.openPreferences());
+        this._contextMenu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._contextMenu.addAction(_('Quit TuxMonitor'), () => {
+            // Once the click is over: quitting takes down this menu and its
+            // items, which GNOME still uses until then.
+            this._quitId ||= GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                this._quitId = 0;
+                this._ext.quit();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+    }
 
     _buildPanel() {
         const P = this._panelHist;
@@ -944,7 +1008,12 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             this._timer = 0;
         }
         this._stopFirstProcsTimer();
+        if (this._quitId) {
+            GLib.source_remove(this._quitId);
+            this._quitId = 0;
+        }
         this._alertSource?.destroy();
+        this._contextMenu.destroy();
         this._settings.disconnectObject(this);
         super._onDestroy();
     }
@@ -960,15 +1029,60 @@ export default class TuxMonitorExtension extends Extension {
         this._settings.connectObject(
             'changed::panel-position', () => this._recreate(),
             'changed::panel-index', () => this._recreate(),
+            'changed::hidden', () => this._sync(),
             this);
-        this._create();
+        // After "Quit TuxMonitor", opening the app brings the widget back.
+        // GNOME says when the app starts and stops; nothing is polled.
+        this._appRunning = false;
+        this._appWatch = Gio.bus_watch_name(Gio.BusType.SESSION, APP_ID,
+            Gio.BusNameWatcherFlags.NONE,
+            () => {
+                this._appRunning = true;
+                if (this._settings.get_boolean('hidden'))
+                    this._settings.set_boolean('hidden', false);
+            },
+            () => {
+                this._appRunning = false;
+            });
+        this._sync();
     }
 
     disable() {
+        if (this._appWatch) {
+            Gio.bus_unwatch_name(this._appWatch);
+            this._appWatch = 0;
+        }
         this._settings?.disconnectObject(this);
         this._indicator?.destroy();
         this._indicator = null;
         this._settings = null;
+    }
+
+    // "Quit TuxMonitor": take the widget out of the top bar (it stops all its
+    // work) and close the app if it's open.
+    quit() {
+        this._settings.set_boolean('hidden', true);
+        if (!this._appRunning)
+            return;
+        Gio.DBus.session.call(APP_ID, APP_PATH, 'org.gtk.Actions', 'Activate',
+            new GLib.Variant('(sava{sv})', ['quit', [], {}]),
+            null, Gio.DBusCallFlags.NONE, -1, null, (connection, result) => {
+                try {
+                    connection.call_finish(result);
+                } catch (e) {
+                    console.warn(`TuxMonitor: couldn't close the app: ${e.message}`);
+                }
+            });
+    }
+
+    // Shown, unless "Quit TuxMonitor" hid it.
+    _sync() {
+        if (this._settings.get_boolean('hidden')) {
+            this._indicator?.destroy();
+            this._indicator = null;
+        } else if (!this._indicator) {
+            this._create();
+        }
     }
 
     _create() {
@@ -990,6 +1104,6 @@ export default class TuxMonitorExtension extends Extension {
     _recreate() {
         this._indicator?.destroy();
         this._indicator = null;
-        this._create();
+        this._sync();
     }
 }

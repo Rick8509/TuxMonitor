@@ -25,7 +25,7 @@ TuxMonitor comes in two parts that work together:
 |---|---|
 | **Top bar widget** | Small live readouts for CPU, memory, GPU, network, disk and temperature, always in view. |
 | **Left-click** it | A dashboard drops down: usage rings (or line graphs), network speed and the busiest processes right now. Click a card to open that page in the app. |
-| **Right-click** it | Opens the full **TuxMonitor** app. |
+| **Right-click** it | A menu: **Open TuxMonitor** (the full app), **Processes**, **Widget Settings** and **Quit TuxMonitor**. |
 
 ## Features
 
@@ -34,6 +34,7 @@ TuxMonitor comes in two parts that work together:
 - A dropdown with usage rings for CPU, memory, GPU, disk and temperature, or line graphs if you prefer
 - The five busiest processes, updated live while the dropdown is open
 - Alerts when the CPU stays hot (on at first) or busy (off at first), at limits you choose; click one to open the app
+- A right-click menu: open the app or its Processes page, the widget's settings, or **Quit TuxMonitor** to hide the widget until you open the app again
 - Settings for icons, position in the top bar (left, center or right), order and refresh rate
 - Light on your computer: reads `/proc` and `/sys` directly, and only looks at processes while the dropdown is open, or to name the busiest program in an alert
 
@@ -88,7 +89,7 @@ Download `tuxmonitor-…noarch.rpm` from the [latest release](https://github.com
 
 ### Only the top bar widget
 
-Get **TuxMonitor** from [extensions.gnome.org](https://extensions.gnome.org) or the Extensions app. Right-clicking it opens the app only when the app is installed too.
+Get **TuxMonitor** from [extensions.gnome.org](https://extensions.gnome.org) or the Extensions app. **Open TuxMonitor** and **Processes** in its right-click menu work only when the app is installed too.
 
 ### Other Linux, or without admin rights
 
@@ -125,9 +126,10 @@ This installs TuxMonitor in your home folder (`~/.local`), so no admin password 
 | To | Do this |
 |---|---|
 | See the dashboard | Left-click the top bar widget |
-| Open the app | Right-click the widget, or open **TuxMonitor** from your apps |
+| Open the app | Right-click the widget → **Open TuxMonitor**, or open **TuxMonitor** from your apps |
 | Jump to a page | Click a card in the dropdown, or run `tuxmonitor --page cpu` (overview, processes, cpu, memory, gpu, storage, network, sensors, system) |
-| Change the widget | The gear button in the dropdown, or the Extensions app |
+| Change the widget | Right-click it → **Widget Settings**, the gear button in the dropdown, or the Extensions app |
+| Hide the widget | Right-click it → **Quit TuxMonitor**. It also closes the app. Opening the app brings the widget back, and so does **Show in top bar** in the widget's settings. |
 
 <details>
 <summary><b>Keyboard shortcuts</b></summary>

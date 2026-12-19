@@ -49,7 +49,7 @@ dbus-run-session -- gnome-shell --nested --wayland        # GNOME 48
 
 ```
 extension/              The top bar widget (GNOME Shell extension, GJS)
-  extension.js            the widget, the dropdown and left/right-click handling
+  extension.js            the widget, the dropdown, the right-click menu and Quit
   stats.js                small readers for /proc and /sys
   alerts.js               when to send an alert (no GNOME imports, so it can be tested with Node)
   prefs.js                the widget's settings window

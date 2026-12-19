@@ -4,6 +4,12 @@ All notable changes to TuxMonitor are listed here.
 
 ## Unreleased
 
+### Added
+- Top bar: a right-click menu with Open TuxMonitor, Processes, Widget Settings and Quit TuxMonitor. Quit takes the widget out of the top bar (it stops all its work, alerts too) and closes the app. Opening the app brings the widget back, and so does the new “Show in top bar” switch in the widget's settings. The Menu key or Shift+F10 opens the menu from the keyboard.
+
+### Changed
+- Top bar: right-click opens that menu instead of the app. Open TuxMonitor is its first item.
+
 ## 0.2.0 - 2026-12-18
 
 ### Added

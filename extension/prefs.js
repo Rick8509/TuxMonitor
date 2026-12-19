@@ -24,12 +24,17 @@ export default class TuxMonitorPreferences extends ExtensionPreferences {
         });
         page.add(metrics);
 
-        const addSwitch = (group, key, title, subtitle = '') => {
+        const addSwitch = (group, key, title, subtitle = '', flags = Gio.SettingsBindFlags.DEFAULT) => {
             const row = new Adw.SwitchRow({title, subtitle});
-            settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+            settings.bind(key, row, 'active', flags);
             group.add(row);
             return row;
         };
+
+        // Off after "Quit TuxMonitor" in the widget's right-click menu.
+        addSwitch(metrics, 'hidden', _('Show in top bar'),
+            _('Turned off by Quit TuxMonitor. Opening the TuxMonitor app turns it back on.'),
+            Gio.SettingsBindFlags.INVERT_BOOLEAN);
 
         addSwitch(metrics, 'show-cpu', _('CPU usage'));
         addSwitch(metrics, 'show-memory', _('Memory usage'));
@@ -122,7 +127,7 @@ export default class TuxMonitorPreferences extends ExtensionPreferences {
 
         const tips = new Adw.PreferencesGroup({
             title: _('Tips'),
-            description: _('Left-click the indicator for the live dashboard. Right-click it to open the full TuxMonitor app. Click any card in the dashboard to jump straight to that page.'),
+            description: _('Left-click the indicator for the live dashboard, and click any card in it to open that page in the TuxMonitor app. Right-click the indicator for a menu: open the app, these settings, or quit.'),
         });
         page.add(tips);
     }
