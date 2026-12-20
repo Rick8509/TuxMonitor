@@ -29,7 +29,6 @@
     <key name="show-network" type="b"><default>true</default><summary>Show network speed in the top bar</summary></key>
     <key name="show-disk" type="b"><default>false</default><summary>Show disk I/O in the top bar</summary></key>
     <key name="show-temperature" type="b"><default>false</default><summary>Show CPU temperature in the top bar</summary></key>
-    <key name="show-graphs" type="b"><default>false</default><summary>Show mini graphs in the top bar</summary></key>
     <key name="show-icons" type="b"><default>true</default><summary>Show icons in the top bar</summary></key>
     <key name="show-top-processes" type="b"><default>true</default><summary>Show top processes in the dropdown</summary></key>
     <key name="network-unit" enum="org.gnome.shell.extensions.tuxmonitor.network-unit">

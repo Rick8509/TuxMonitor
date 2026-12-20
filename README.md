@@ -30,7 +30,7 @@ TuxMonitor comes in two parts that work together:
 ## Features
 
 ### Top bar and dropdown
-- Choose what the top bar shows: CPU, memory, GPU, network speed, disk activity and CPU temperature, with optional mini graphs
+- Choose what the top bar shows: CPU, memory, GPU, network speed, disk activity and CPU temperature
 - A dropdown with usage rings for CPU, memory, GPU, disk and temperature, or line graphs if you prefer
 - The five busiest processes, updated live while the dropdown is open
 - Alerts when the CPU stays hot (on at first) or busy (off at first), at limits you choose; click one to open the app

@@ -12,6 +12,9 @@ All notable changes to TuxMonitor are listed here.
 - Top bar: right-click opens that menu instead of the app. Open TuxMonitor is its first item.
 - Top bar: speeds start at kilo, like other monitors (“0.4kB” instead of “361B”, which changed every second), and say what they count: kB and MB for bytes (kb and Mb in bits) instead of K and M. Units are decimal, as GNOME writes them: 1 kB = 1000 bytes, and 1000 kB shows as 1.0 MB.
 
+### Removed
+- Top bar: the mini graphs next to each value, and their “Mini graphs” switch in the widget's settings. The dropdown keeps its line graphs.
+
 ### Fixed
 - Top bar: no more wide empty gaps after the values (worst on screens scaled to 125%, 150% and similar). Each value has the same room as in 0.1.1 again, so the widget can get a little wider when a speed gets longer.
 

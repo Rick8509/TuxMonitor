@@ -134,7 +134,7 @@ class TuxMonitorSparkline extends St.DrawingArea {
 
 const PanelItem = GObject.registerClass(
 class TuxMonitorPanelItem extends St.BoxLayout {
-    _init({gicon, color, series = [], max = null, minMax = 1, labelWidthClass = ''}) {
+    _init({gicon, color, labelWidthClass = ''}) {
         super._init({style_class: 'tuxmonitor-panel-item', y_align: Clutter.ActorAlign.CENTER});
         this.icon = new St.Icon({
             gicon,
@@ -142,26 +142,17 @@ class TuxMonitorPanelItem extends St.BoxLayout {
             style: `color: ${hex(color)};`,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this.graph = new Sparkline({
-            series, max, minMax,
-            lineWidth: 1.2,
-            style_class: 'tuxmonitor-panel-graph',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this.hasGraph = series.length > 0;
         this.label = new St.Label({
             text: '–',
             style_class: `tuxmonitor-panel-label ${labelWidthClass}`,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this.add_child(this.icon);
-        this.add_child(this.graph);
         this.add_child(this.label);
     }
 
-    configure(showIcon, showGraph) {
+    configure(showIcon) {
         this.icon.visible = showIcon;
-        this.graph.visible = showGraph && this.hasGraph;
     }
 });
 
@@ -400,17 +391,6 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             temp: new History(60),
         };
 
-        // Panel graphs use a shorter window so they stay readable when tiny.
-        this._panelHist = {
-            cpu: new History(20),
-            memory: new History(20),
-            gpu: new History(20),
-            down: new History(20),
-            up: new History(20),
-            read: new History(20),
-            write: new History(20),
-        };
-
         this._buildPanel();
         this._buildMenu();
 
@@ -423,7 +403,6 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             'changed::show-disk', () => this._applyPanelSettings(),
             'changed::show-temperature', () => this._applyPanelSettings(),
             'changed::show-icons', () => this._applyPanelSettings(),
-            'changed::show-graphs', () => this._applyPanelSettings(),
             'changed::show-top-processes', () => this._applyMenuSettings(),
             'changed::dropdown-style', () => this._applyMenuSettings(),
             'changed::network-unit', () => this._applyUnits(),
@@ -489,33 +468,27 @@ class TuxMonitorIndicator extends PanelMenu.Button {
     }
 
     _buildPanel() {
-        const P = this._panelHist;
         this._panelBox = new St.BoxLayout({style_class: 'tuxmonitor-panel-box'});
         this._items = {
             cpu: new PanelItem({
                 gicon: this._icons.cpu, color: COLORS.cpu,
-                series: [{history: P.cpu, color: COLORS.cpu}], max: 100,
                 labelWidthClass: 'tuxmonitor-w-pct',
             }),
             memory: new PanelItem({
                 gicon: this._icons.memory, color: COLORS.memory,
-                series: [{history: P.memory, color: COLORS.memory}], max: 100,
                 labelWidthClass: 'tuxmonitor-w-pct',
             }),
             gpu: new PanelItem({
                 gicon: this._icons.gpu, color: COLORS.gpu,
-                series: [{history: P.gpu, color: COLORS.gpu}], max: 100,
                 labelWidthClass: 'tuxmonitor-w-pct',
             }),
             network: new PanelItem({
                 gicon: this._icons.network, color: COLORS.down,
-                series: [{history: P.down, color: COLORS.down}, {history: P.up, color: COLORS.up}],
-                minMax: 20_000, labelWidthClass: 'tuxmonitor-w-net',
+                labelWidthClass: 'tuxmonitor-w-net',
             }),
             disk: new PanelItem({
                 gicon: this._icons.storage, color: COLORS.read,
-                series: [{history: P.read, color: COLORS.read}, {history: P.write, color: COLORS.write}],
-                minMax: 100_000, labelWidthClass: 'tuxmonitor-w-net',
+                labelWidthClass: 'tuxmonitor-w-net',
             }),
             temp: new PanelItem({
                 gicon: this._icons.sensors, color: COLORS.temp,
@@ -691,7 +664,6 @@ class TuxMonitorIndicator extends PanelMenu.Button {
     _applyPanelSettings() {
         const s = this._settings;
         const icons = s.get_boolean('show-icons');
-        const graphs = s.get_boolean('show-graphs');
         const vis = {
             cpu: s.get_boolean('show-cpu'),
             memory: s.get_boolean('show-memory'),
@@ -702,7 +674,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         };
         for (const [key, item] of Object.entries(this._items)) {
             item.visible = vis[key];
-            item.configure(icons, graphs);
+            item.configure(icons);
         }
         this._fallbackIcon.visible = !Object.values(vis).some(Boolean);
         this._updatePanel();
@@ -759,14 +731,11 @@ class TuxMonitorIndicator extends PanelMenu.Button {
                 ['read', this._disk.read], ['write', this._disk.write],
             ]) {
                 this._hist[k].push(v);
-                this._panelHist[k].push(v);
             }
             if (this._temp !== null)
                 this._hist.temp.push(this._temp);
-            if (this._gpu !== null) {
+            if (this._gpu !== null)
                 this._hist.gpu.push(this._gpu);
-                this._panelHist.gpu.push(this._gpu);
-            }
         }
 
         this._checkAlerts(now);
@@ -795,10 +764,6 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             it.temp.icon.style = `color: ${tempColor(this._temp)};`;
         } else {
             it.temp.label.text = 'n/a';
-        }
-        for (const item of Object.values(it)) {
-            if (item.visible && item.graph.visible)
-                item.graph.queue_repaint();
         }
     }
 

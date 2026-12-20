@@ -42,7 +42,6 @@ export default class TuxMonitorPreferences extends ExtensionPreferences {
         addSwitch(metrics, 'show-network', _('Network speed'), _('Download and upload rate'));
         addSwitch(metrics, 'show-disk', _('Disk activity'), _('Read and write rate'));
         addSwitch(metrics, 'show-temperature', _('CPU temperature'));
-        addSwitch(metrics, 'show-graphs', _('Mini graphs'), _('Tiny live graphs next to each value'));
 
         // --- Dropdown ---
         const dropdown = new Adw.PreferencesGroup({

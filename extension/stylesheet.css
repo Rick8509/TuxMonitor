@@ -5,12 +5,6 @@
 .tuxmonitor-panel-box { spacing: 10px; }
 .tuxmonitor-panel-item { spacing: 4px; }
 .tuxmonitor-panel-icon { icon-size: 14px; }
-.tuxmonitor-panel-graph {
-  width: 30px;
-  height: 16px;
-  border-radius: 4px;
-  background-color: rgba(255, 255, 255, 0.07);
-}
 .tuxmonitor-panel-label {
   font-size: 0.9em;
   font-weight: 600;
