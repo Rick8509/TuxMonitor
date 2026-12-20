@@ -24,14 +24,14 @@ TuxMonitor comes in two parts that work together:
 | | What it does |
 |---|---|
 | **Top bar widget** | Small live readouts for CPU, memory, GPU, network, disk and temperature, always in view. |
-| **Left-click** it | A dashboard drops down: usage rings (or line graphs), network speed and the busiest processes right now. Click a card to open that page in the app. |
+| **Left-click** it | A dashboard drops down: usage rings (or half-circle gauges, or line graphs), network speed and the busiest processes right now. Click a card to open that page in the app. |
 | **Right-click** it | A menu: **Open TuxMonitor** (the full app), **Processes**, **Widget Settings** and **Quit TuxMonitor**. |
 
 ## Features
 
 ### Top bar and dropdown
 - Choose what the top bar shows: CPU, memory, GPU, network speed, disk activity and CPU temperature
-- A dropdown with usage rings for CPU, memory, GPU, disk and temperature, or line graphs if you prefer
+- A dropdown with usage rings for CPU, memory, GPU, disk and temperature, or half-circle gauges like a car's dashboard, or line graphs
 - The five busiest processes, updated live while the dropdown is open
 - Alerts when the CPU stays hot (on at first) or busy (off at first), at limits you choose; click one to open the app
 - A right-click menu: open the app or its Processes page, the widget's settings, or **Quit TuxMonitor** to hide the widget until you open the app again

@@ -8,6 +8,7 @@
   <enum id="org.gnome.shell.extensions.tuxmonitor.dropdown-style">
     <value nick="rings" value="0"/>
     <value nick="lines" value="1"/>
+    <value nick="gauges" value="2"/>
   </enum>
   <enum id="org.gnome.shell.extensions.tuxmonitor.network-unit">
     <value nick="bytes" value="0"/>
@@ -37,7 +38,7 @@
     </key>
     <key name="dropdown-style" enum="org.gnome.shell.extensions.tuxmonitor.dropdown-style">
       <default>'rings'</default>
-      <summary>Dropdown graph style: rings or line graphs</summary>
+      <summary>Dropdown graph style: rings, half-circle gauges or line graphs</summary>
     </key>
     <key name="alert-temperature" type="b"><default>true</default><summary>Alert when the CPU stays hot</summary></key>
     <key name="alert-temperature-limit" type="i">

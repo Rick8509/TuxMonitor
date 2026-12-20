@@ -27,6 +27,7 @@
 .tuxmonitor-ring-tile:hover { background-color: rgba(127, 127, 127, 0.14); }
 .tuxmonitor-ring-tile:focus { box-shadow: inset 0 0 0 2px rgba(139, 123, 255, 0.8); }
 .tuxmonitor-ring { width: 76px; height: 76px; }
+.tuxmonitor-gauge { width: 78px; height: 46px; margin-top: 12px; margin-bottom: 4px; }
 .tuxmonitor-ring-value { font-size: 1.1em; font-weight: 800; font-feature-settings: "tnum"; }
 .tuxmonitor-ring-title { font-size: 0.86em; font-weight: 700; margin-top: 6px; }
 .tuxmonitor-ring-subtitle { font-size: 0.76em; color: rgba(127, 127, 127, 1); font-feature-settings: "tnum"; max-width: 96px; }

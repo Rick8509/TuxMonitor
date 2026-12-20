@@ -49,11 +49,11 @@ export default class TuxMonitorPreferences extends ExtensionPreferences {
             description: _('The live dashboard shown when you left-click the indicator.'),
         });
         page.add(dropdown);
-        const styles = ['rings', 'lines'];
+        const styles = ['rings', 'gauges', 'lines'];
         const styleRow = new Adw.ComboRow({
             title: _('Graph style'),
-            subtitle: _('Usage rings or history line graphs'),
-            model: Gtk.StringList.new([_('Rings'), _('Line graphs')]),
+            subtitle: _('Usage rings, half-circle gauges or history line graphs'),
+            model: Gtk.StringList.new([_('Rings'), _('Gauges'), _('Line graphs')]),
         });
         styleRow.selected = Math.max(0, styles.indexOf(settings.get_string('dropdown-style')));
         styleRow.connect('notify::selected', () =>

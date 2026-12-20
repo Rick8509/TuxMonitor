@@ -157,7 +157,7 @@ class TuxMonitorPanelItem extends St.BoxLayout {
 });
 
 /* ------------------------------------------------------------------ */
-/* Ring gauge (dropdown "rings" style)                                */
+/* Ring, or half-circle gauge (dropdown "rings" and "gauges" styles)  */
 /* ------------------------------------------------------------------ */
 
 const RingArea = GObject.registerClass(
@@ -166,6 +166,7 @@ class TuxMonitorRingArea extends St.DrawingArea {
         super._init(params);
         this.fraction = 0;
         this.color = [1, 1, 1];
+        this.half = false;
         this.connect('repaint', this._paint.bind(this));
     }
 
@@ -173,6 +174,10 @@ class TuxMonitorRingArea extends St.DrawingArea {
         const cr = area.get_context();
         const [w, h] = area.get_surface_size();
         try {
+            if (this.half) {
+                this._paintGauge(cr, w, h);
+                return;
+            }
             const thickness = 7;
             const r = Math.min(w, h) / 2 - thickness / 2 - 1;
             const cx = w / 2, cy = h / 2;
@@ -190,6 +195,39 @@ class TuxMonitorRingArea extends St.DrawingArea {
             }
         } finally {
             cr.$dispose();
+        }
+    }
+
+    // A dashboard dial: a half circle that fills from left to right, with
+    // a tick every 10% inside it (longer at 0, 50 and 100%).
+    _paintGauge(cr, w, h) {
+        const thickness = 8;
+        const cx = w / 2;
+        const cy = h - thickness / 2 - 1;
+        const r = Math.min(w / 2, cy) - thickness / 2 - 1;
+        cr.setLineCap(Cairo.LineCap.ROUND);
+        cr.setLineWidth(thickness);
+        cr.setSourceRGBA(0.5, 0.5, 0.5, 0.22);
+        cr.arc(cx, cy, r, Math.PI, 2 * Math.PI);
+        cr.stroke();
+
+        cr.setLineWidth(1.2);
+        cr.setSourceRGBA(0.5, 0.5, 0.5, 0.55);
+        const inner = r - thickness / 2 - 3;
+        for (let i = 0; i <= 10; i++) {
+            const a = Math.PI + Math.PI * i / 10;
+            const len = i % 5 === 0 ? 5 : 3;
+            cr.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+            cr.lineTo(cx + Math.cos(a) * (inner - len), cy + Math.sin(a) * (inner - len));
+        }
+        cr.stroke();
+
+        if (this.fraction > 0.002) {
+            const [cr_, cg, cb] = this.color;
+            cr.setLineWidth(thickness);
+            cr.setSourceRGBA(cr_, cg, cb, 1);
+            cr.arc(cx, cy, r, Math.PI, Math.PI + Math.PI * Math.min(1, this.fraction));
+            cr.stroke();
         }
     }
 });
@@ -222,6 +260,16 @@ class TuxMonitorRingTile extends St.Button {
         this.subtitle = new St.Label({text: ' ', style_class: 'tuxmonitor-ring-subtitle', x_align: Clutter.ActorAlign.CENTER});
         this.subtitle.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         box.add_child(this.subtitle);
+    }
+
+    // A ring, or a half-circle gauge with the value inside its bottom.
+    setGauge(gauge) {
+        this.ring.half = gauge;
+        this.ring.style_class = gauge ? 'tuxmonitor-gauge' : 'tuxmonitor-ring';
+        // The stack only places a child at its bottom when it also expands.
+        this.value.y_expand = gauge;
+        this.value.y_align = gauge ? Clutter.ActorAlign.END : Clutter.ActorAlign.CENTER;
+        this.ring.queue_repaint();
     }
 
     set(fraction, text, subtitle, color = null) {
@@ -570,7 +618,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._linesBox.add_child(this._cards.gpu);
         root.add_child(this._linesBox);
 
-        // Rings style: four rings like the app's Overview + a network strip
+        // Rings or gauges style: a ring or a half-circle gauge per value,
+        // like the app's Overview, and a network strip
         this._ringsBox = new St.BoxLayout({orientation: VERTICAL, style_class: 'tuxmonitor-root-section'});
         const ringCard = new St.BoxLayout({style_class: 'tuxmonitor-rings-card'});
         this._rings = {
@@ -690,9 +739,11 @@ class TuxMonitorIndicator extends PanelMenu.Button {
 
     _applyMenuSettings() {
         this._procSection.visible = this._settings.get_boolean('show-top-processes');
-        const rings = this._settings.get_string('dropdown-style') === 'rings';
-        this._ringsBox.visible = rings;
-        this._linesBox.visible = !rings;
+        const style = this._settings.get_string('dropdown-style');
+        this._ringsBox.visible = style !== 'lines';
+        this._linesBox.visible = style === 'lines';
+        for (const tile of Object.values(this._rings))
+            tile.setGauge(style === 'gauges');
         if (this.menu.isOpen)
             this._updateMenu();
     }
@@ -777,7 +828,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             formatDuration(s.uptime()),
             s.loadAvg().map(v => v.toFixed(2)).join('  '));
 
-        // The rings already include the temperature.
+        // The rings and gauges already include the temperature.
         if (this._temp !== null && !this._ringsBox.visible) {
             this._tempChip.visible = true;
             this._tempChip.text = `${Math.round(this._temp)} °C`;
