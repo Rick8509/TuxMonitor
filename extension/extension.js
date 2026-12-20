@@ -165,12 +165,17 @@ class TuxMonitorPanelItem extends St.BoxLayout {
 
     // Keeps room for the widest value, so the rest of the top bar doesn't
     // move when a number gets longer. How much that is depends on the font.
+    // Measured the way the label sizes itself: the text's own layout can be
+    // drawn larger than the screen shows it (twice as large at 125%, so the
+    // text stays sharp), which made the room twice as wide.
     _reserveWidth() {
-        const layout = this.label.clutter_text.get_layout().copy();
-        layout.set_width(-1);
-        layout.set_text(this._widest, -1);
+        const text = this.label.clutter_text;
+        const shown = text.text;
+        text.text = this._widest;
+        const [, natural] = text.get_preferred_width(-1);
+        text.text = shown;
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const width = Math.ceil(layout.get_pixel_size()[0] / scale);
+        const width = Math.ceil(natural / scale);
         if (width !== this._minWidth) {
             this._minWidth = width;
             this.label.style = `min-width: ${width}px;`;
