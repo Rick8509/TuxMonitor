@@ -92,7 +92,9 @@
 .tuxmonitor-procs-header { margin-bottom: 2px; spacing: 6px; }
 .tuxmonitor-section-title { font-weight: 700; font-size: 0.9em; }
 .tuxmonitor-proc-row { spacing: 8px; }
-.tuxmonitor-proc-name { font-size: 0.9em; }
+/* Asks for at most 160px, so a long name ends in "…" instead of making the
+   dropdown wider; it still gets all the room the row has left. */
+.tuxmonitor-proc-name { font-size: 0.9em; max-width: 160px; }
 .tuxmonitor-proc-value { font-size: 0.86em; font-feature-settings: "tnum"; }
 .tuxmonitor-col-cpu { min-width: 3.6em; text-align: right; }
 .tuxmonitor-col-mem { min-width: 4.4em; text-align: right; }

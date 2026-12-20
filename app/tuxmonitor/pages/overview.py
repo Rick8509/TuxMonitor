@@ -107,7 +107,10 @@ class OverviewPage(Page):
         self.proc_rows = []
         for _ in range(6):
             row = Gtk.Box(spacing=10)
-            name = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
+            # Asks for at most 20 letters of room: the card then has the same
+            # width whatever runs, so it stays beside "At a glance". A longer
+            # name still shows in full when there's room, else it ends in "…".
+            name = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, max_width_chars=20)
             bar = Gtk.LevelBar(min_value=0, max_value=100, valign=Gtk.Align.CENTER)
             bar.set_size_request(80, -1)
             bar.add_css_class("thin-level")
