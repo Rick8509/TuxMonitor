@@ -330,8 +330,7 @@ class TuxMonitorWindow(Adw.ApplicationWindow):
         v["gpu"].set_label(f"{snap.gpu:.0f}%" if snap.gpu is not None else "")
         root = next((p for p in snap.partitions if p["mount"] == "/"), None)
         v["storage"].set_label(f"{root['percent']:.0f}%" if root else "")
-        down = fmt_net_rate(snap.net_down, short=True)
-        v["network"].set_label(f"↓{down}" if down else "")
+        v["network"].set_label(f"↓{fmt_net_rate(snap.net_down, short=True)}")
         v["sensors"].set_label(f"{snap.cpu_temp:.0f}°" if snap.cpu_temp is not None else "")
         self._update_footer()
 

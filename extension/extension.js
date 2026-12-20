@@ -21,7 +21,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension, gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Watch} from './alerts.js';
-import {formatBytes, formatRate, formatRateCompact} from './format.js';
+import {formatBytes, formatNetRate, formatRate, formatRateCompact} from './format.js';
 import {StatsReader, History, formatClock, formatDuration} from './stats.js';
 
 const APP_ID = 'io.github.Rick8509.TuxMonitor';
@@ -855,8 +855,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             } else {
                 R.temp.set(0, 'n/a', _('no sensor'));
             }
-            this._netDown.text = `↓ ${formatRate(this._net.down, this._netBits)}`;
-            this._netUp.text = `↑ ${formatRate(this._net.up, this._netBits)}`;
+            this._netDown.text = `↓ ${formatNetRate(this._net.down, this._netBits)}`;
+            this._netUp.text = `↑ ${formatNetRate(this._net.up, this._netBits)}`;
         }
 
         c.cpu.value.text = `${Math.round(this._cpu)}%`;
@@ -867,8 +867,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         c.memory.value.text = `${Math.round(this._mem.percent)}%`;
         c.memory.subtitle.text = _('%s of %s').format(formatBytes(this._mem.used), formatBytes(this._mem.total));
 
-        c.network.value.text = formatRate(this._net.down, this._netBits);
-        c.network.subtitle.text = formatRate(this._net.up, this._netBits);
+        c.network.value.text = formatNetRate(this._net.down, this._netBits);
+        c.network.subtitle.text = formatNetRate(this._net.up, this._netBits);
 
         if (this._gpu !== null) {
             c.gpu.value.text = `${Math.round(this._gpu)}%`;

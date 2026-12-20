@@ -33,10 +33,10 @@ export function formatRate(bytes, bits = false) {
     return `${v.toFixed(i === 0 || v >= 99.95 ? 0 : 1)} ${unit}/s`;
 }
 
-// Very compact, for the top bar: "0.4kB", "361kB", "1.2MB" (or kb, Mb). It
-// starts at kilo: single bytes would change every second, and other
-// monitors don't show them either.
-export function formatRateCompact(bytes, bits = false) {
+// A network speed as the top bar, the dropdown and the app all write it:
+// from kilo on (single bytes would change every second, and other monitors
+// don't show them either), one decimal below 10, whole numbers above.
+function netSpeed(bytes, bits) {
     const [v, unit] = scale(bits ? bytes * 8 : bytes, bits ? BITS : BYTES, 1);
     let text;
     if (v >= 9.95)
@@ -45,6 +45,18 @@ export function formatRateCompact(bytes, bits = false) {
         text = '0';
     else
         text = v.toFixed(1);
+    return [text, unit];
+}
+
+// Very compact, for the top bar: "0.4kB", "361kB", "1.2MB" (or kb, Mb).
+export function formatRateCompact(bytes, bits = false) {
+    const [text, unit] = netSpeed(bytes, bits);
     return `${text}${unit}`;
+}
+
+// The same in the dropdown: "0.4 kB/s", "361 kB/s", "1.2 MB/s".
+export function formatNetRate(bytes, bits = false) {
+    const [text, unit] = netSpeed(bytes, bits);
+    return `${text} ${unit}/s`;
 }
 

@@ -2,7 +2,7 @@
 // Sizes and speeds as GNOME writes them, in the top bar and the dropdown.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {formatBytes, formatRate, formatRateCompact} from '../extension/format.js';
+import {formatBytes, formatNetRate, formatRate, formatRateCompact} from '../extension/format.js';
 
 test('sizes use decimal units and move on at 1000', () => {
     assert.equal(formatBytes(361), '361 B');
@@ -37,4 +37,14 @@ test('the top bar in bits', () => {
     assert.equal(formatRateCompact(361, true), '2.9kb');
     assert.equal(formatRateCompact(125_000, true), '1.0Mb');
     assert.equal(formatRateCompact(12_500_000, true), '100Mb');
+});
+
+test('the dropdown writes network speeds as the top bar does', () => {
+    assert.equal(formatNetRate(0), '0 kB/s');
+    assert.equal(formatNetRate(229), '0.2 kB/s');
+    assert.equal(formatNetRate(12_345), '12 kB/s');
+    assert.equal(formatNetRate(999_600), '1.0 MB/s');
+    assert.equal(formatNetRate(361, true), '2.9 kb/s');
+    for (const n of [0, 40, 361, 9_940, 9_960, 361_000, 999_600, 1_234_567])
+        assert.equal(formatNetRate(n).replace(' ', '').replace('/s', ''), formatRateCompact(n));
 });

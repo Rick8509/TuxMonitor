@@ -55,14 +55,23 @@ def fmt_rate(n: float) -> str:
 
 
 def fmt_net_rate(n: float, short: bool = False) -> str:
-    """A network speed (n in bytes per second): "1.2 MB/s", or "9.6 Mb/s"
-    in bits. ``short`` is for the sidebar: "1.2MB/s", and nothing below a
-    kilo, since single bytes change every second."""
+    """A network speed (n in bytes per second), as the top bar writes it:
+    from kilo on (single bytes would change every second), one decimal below
+    10, whole numbers above. "0.4 kB/s", "361 kB/s", "1.2 MB/s", or "9.6 Mb/s"
+    in bits. ``short`` is for the sidebar: "0.4kB/s"."""
     value, units = (n * 8, BITS) if NET_BITS else (n, BYTES)
-    if short and value < 999.5:
-        return ""
-    text = f"{_fmt(value, units, 1)}/s"
-    return text.replace(" ", "") if short else text
+    v = value / 1000
+    i = 1
+    while v >= 999.5 and i < len(units) - 1:
+        v /= 1000
+        i += 1
+    if v >= 9.95:
+        text = f"{v:.0f}"
+    elif v < 0.05:
+        text = "0"
+    else:
+        text = f"{v:.1f}"
+    return f"{text}{units[i]}/s" if short else f"{text} {units[i]}/s"
 
 
 def fmt_pct(v: float, decimals: int = 0) -> str:
