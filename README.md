@@ -31,7 +31,7 @@ TuxMonitor comes in two parts that work together:
 
 ### Top bar and dropdown
 - Choose what the top bar shows: CPU, memory, GPU, network speed, disk activity and CPU temperature
-- A dropdown with usage rings for CPU, memory, GPU, disk and temperature, or half-circle gauges like a car's dashboard, or line graphs
+- A dropdown with usage rings for CPU, memory, GPU and disk, or half-circle gauges like a car's dashboard, or line graphs, with the CPU temperature at the top
 - The five busiest processes, updated live while the dropdown is open
 - Alerts when the CPU stays hot (on at first) or busy (off at first), at limits you choose; click one to open the app
 - A right-click menu: open the app or its Processes page, the widget's settings, or **Quit TuxMonitor** to hide the widget until you open the app again

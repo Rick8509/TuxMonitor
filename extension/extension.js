@@ -43,8 +43,6 @@ const COLORS = {
 
 const hex = ([r, g, b]) => `#${[r, g, b].map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
 
-const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-
 function tempColor(t) {
     if (t >= 85)
         return '#f43f5e';
@@ -236,7 +234,6 @@ const RingTile = GObject.registerClass(
 class TuxMonitorRingTile extends St.Button {
     _init({title, color}) {
         super._init({style_class: 'tuxmonitor-ring-tile', x_expand: true, can_focus: true, reactive: true});
-        this._color = color;
         const box = new St.BoxLayout({orientation: VERTICAL, x_expand: true});
         this.set_child(box);
 
@@ -272,9 +269,8 @@ class TuxMonitorRingTile extends St.Button {
         this.ring.queue_repaint();
     }
 
-    set(fraction, text, subtitle, color = null) {
+    set(fraction, text, subtitle) {
         this.ring.fraction = Math.max(0, Math.min(1, fraction));
-        this.ring.color = color ?? this._color;
         this.value.text = text;
         this.subtitle.text = subtitle;
         this.ring.queue_repaint();
@@ -627,10 +623,9 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             memory: new RingTile({title: _('Memory'), color: COLORS.memory}),
             gpu: new RingTile({title: _('GPU'), color: COLORS.gpu}),
             disk: new RingTile({title: _('Disk'), color: COLORS.read}),
-            temp: new RingTile({title: _('Temp'), color: COLORS.temp}),
         };
         this._rings.gpu.visible = this._stats.hasGpu;
-        const ringPages = {cpu: 'cpu', memory: 'memory', gpu: 'gpu', disk: 'storage', temp: 'sensors'};
+        const ringPages = {cpu: 'cpu', memory: 'memory', gpu: 'gpu', disk: 'storage'};
         for (const [key, tile] of Object.entries(this._rings)) {
             tile.connect('clicked', () => this.launchApp(ringPages[key]));
             ringCard.add_child(tile);
@@ -828,8 +823,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             formatDuration(s.uptime()),
             s.loadAvg().map(v => v.toFixed(2)).join('  '));
 
-        // The rings and gauges already include the temperature.
-        if (this._temp !== null && !this._ringsBox.visible) {
+        // The temperature sits in the header in every graph style.
+        if (this._temp !== null) {
             this._tempChip.visible = true;
             this._tempChip.text = `${Math.round(this._temp)} °C`;
             this._tempChip.style = `color: ${tempColor(this._temp)};`;
@@ -849,12 +844,6 @@ class TuxMonitorIndicator extends PanelMenu.Button {
                 R.gpu.set(this._gpu / 100, `${Math.round(this._gpu)}%`, gpu?.clock ? formatClock(gpu.clock) : ' ');
             R.disk.set(this._root.percent / 100, `${Math.round(this._root.percent)}%`,
                 _('%s free').format(formatBytes(this._root.free, 0)));
-            if (this._temp !== null) {
-                R.temp.set(Math.min(1, this._temp / 100), `${Math.round(this._temp)}°`, _('CPU'),
-                    rgbOf(tempColor(this._temp)));
-            } else {
-                R.temp.set(0, 'n/a', _('no sensor'));
-            }
             this._netDown.text = `↓ ${formatNetRate(this._net.down, this._netBits)}`;
             this._netUp.text = `↑ ${formatNetRate(this._net.up, this._netBits)}`;
         }
