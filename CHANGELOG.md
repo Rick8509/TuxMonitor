@@ -19,7 +19,7 @@ All notable changes to TuxMonitor are listed here.
 - Top bar: the mini graphs next to each value, and their “Mini graphs” switch in the widget's settings. The dropdown keeps its line graphs.
 
 ### Fixed
-- Dropdown and Overview: a process with a long name (the kernel's kworker/… names run to 37 letters) no longer makes the dropdown wider, or the Overview's Top processes card jump to the full width. The name ends in “…” instead.
+- Dropdown and Overview: a process with a long name (the kernel's kworker/… names run to 37 letters) no longer makes the dropdown wider, or the Overview's Top processes card jump to the full width (in any window size: the card always asks for the same room). The name ends in “…” instead.
 - Top bar: no more wide empty gaps after the values (worst on screens scaled to 125%, 150% and similar). Each value has the same room as in 0.1.1 again, so the widget can get a little wider when a speed gets longer.
 
 ## 0.2.0 - 2026-12-18
