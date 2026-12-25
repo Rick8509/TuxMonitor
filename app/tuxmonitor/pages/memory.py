@@ -6,7 +6,7 @@ from gi.repository import Gtk, Pango
 from . import Page
 from ..util import COLORS, fmt_bytes
 from ..widgets import (Chart, Ring, SegmentBar, Series, StatGrid, card, card_header, flow_append,
-                       legend_dot, responsive_flow)
+                       full_text_on_hover, legend_dot, responsive_flow)
 
 FREE = "#9ca3af"
 
@@ -69,7 +69,7 @@ class MemoryPage(Page):
         self.top_rows = []
         for _ in range(8):
             row = Gtk.Box(spacing=10)
-            name = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
+            name = full_text_on_hover(Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
             bar = Gtk.LevelBar(min_value=0, max_value=1, valign=Gtk.Align.CENTER)
             bar.set_size_request(90, -1)
             bar.add_css_class("thin-level")

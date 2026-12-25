@@ -347,6 +347,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._stats = new StatsReader();
         this._timer = 0;
         this._firstProcsTimer = 0;
+        this._procTipTimer = 0;
         this._quitId = 0;
         this._ticks = 0;
         this._lastTime = 0;
@@ -454,6 +455,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
 
         this.menu.connect('open-state-changed', (_m, open) => {
             this._stopFirstProcsTimer();
+            this._stopProcTipTimer();
+            this._procTip.hide();
             if (open) {
                 this._stats.resetProcesses();
                 this._root = this._stats.rootUsage();
@@ -655,8 +658,11 @@ class TuxMonitorIndicator extends PanelMenu.Button {
         this._procRows = [];
         for (let i = 0; i < 5; i++) {
             const row = new St.BoxLayout({style_class: 'tuxmonitor-proc-row'});
-            const name = new St.Label({text: '', style_class: 'tuxmonitor-proc-name', x_expand: true});
+            const name = new St.Label({
+                text: '', style_class: 'tuxmonitor-proc-name', x_expand: true, reactive: true, track_hover: true,
+            });
             name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            name.connect('notify::hover', () => this._onProcHover());
             const barBg = new St.Widget({style_class: 'tuxmonitor-proc-bar-bg', y_align: Clutter.ActorAlign.CENTER});
             const bar = new St.Widget({style_class: 'tuxmonitor-proc-bar'});
             barBg.add_child(bar);
@@ -670,6 +676,11 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             this._procRows.push({row, name, bar, cpu, mem});
         }
         root.add_child(this._procSection);
+        // The whole name of a process whose name ends in "…", shown on hover
+        // like the dock's labels. It lives above the dropdown, in the shell's
+        // top layer, so it may reach past the dropdown's edge.
+        this._procTip = new St.Label({style_class: 'dash-label tuxmonitor-proc-tip', visible: false});
+        Main.uiGroup.add_child(this._procTip);
 
         // Footer
         const footer = new St.BoxLayout({style_class: 'tuxmonitor-footer'});
@@ -894,6 +905,54 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             r.mem.text = formatBytes(p.rss, 0);
             r.bar.width = Math.max(2, Math.round(Math.min(100, p.cpu) / 100 * 48));
         });
+        // The list re-sorts every refresh: the row under the pointer may
+        // now hold another process.
+        if (this._procTip.visible)
+            this._syncProcTip();
+    }
+
+    _onProcHover() {
+        this._stopProcTipTimer();
+        if (!this._procRows.some(r => r.name.hover)) {
+            this._procTip.hide();
+        } else if (this._procTip.visible) {
+            // Moving from row to row: follow at once.
+            this._syncProcTip();
+        } else {
+            this._procTipTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
+                this._procTipTimer = 0;
+                this._syncProcTip();
+                return GLib.SOURCE_REMOVE;
+            });
+            GLib.Source.set_name_by_id(this._procTipTimer, '[tuxmonitor] process name tooltip');
+        }
+    }
+
+    // Shows the whole name under the hovered row, only if it was cut short.
+    _syncProcTip() {
+        const r = this._procRows.find(row => row.name.hover && row.row.opacity);
+        if (!this.menu.isOpen || !r || !r.name.clutter_text.get_layout().is_ellipsized()) {
+            this._procTip.hide();
+            return;
+        }
+        const tip = this._procTip;
+        tip.text = r.name.text;
+        const [x, y] = r.name.get_transformed_position();
+        const [, h] = r.name.get_transformed_size();
+        const [, w] = tip.get_preferred_width(-1);
+        const monitor = Main.layoutManager.findMonitorForActor(r.name) ?? Main.layoutManager.primaryMonitor;
+        tip.set_position(
+            Math.round(Math.max(monitor.x, Math.min(x, monitor.x + monitor.width - w))),
+            Math.round(y + h + 4));
+        Main.uiGroup.set_child_above_sibling(tip, null);
+        tip.show();
+    }
+
+    _stopProcTipTimer() {
+        if (this._procTipTimer) {
+            GLib.source_remove(this._procTipTimer);
+            this._procTipTimer = 0;
+        }
     }
 
     _stopFirstProcsTimer() {
@@ -1007,6 +1066,8 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             this._timer = 0;
         }
         this._stopFirstProcsTimer();
+        this._stopProcTipTimer();
+        this._procTip.destroy();
         if (this._quitId) {
             GLib.source_remove(this._quitId);
             this._quitId = 0;

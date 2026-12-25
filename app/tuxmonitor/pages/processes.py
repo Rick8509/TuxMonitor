@@ -13,6 +13,7 @@ from . import Page
 from .. import apps
 from ..sampler import process_start
 from ..util import fmt_bytes, fmt_duration
+from ..widgets import full_text_on_hover
 
 VERBS = {signal.SIGTERM: "Ended", signal.SIGKILL: "Killed", signal.SIGSTOP: "Stopped", signal.SIGCONT: "Resumed"}
 
@@ -276,7 +277,7 @@ class ProcessesPage(Page):
         factory = Gtk.SignalListItemFactory()
 
         def setup(_f, li):
-            lbl = Gtk.Label(xalign=1 if numeric else 0, ellipsize=Pango.EllipsizeMode.END)
+            lbl = full_text_on_hover(Gtk.Label(xalign=1 if numeric else 0, ellipsize=Pango.EllipsizeMode.END))
             if numeric:
                 lbl.add_css_class("numeric")
             li.set_child(lbl)
@@ -320,7 +321,7 @@ class ProcessesPage(Page):
             arrow.connect("clicked", lambda *_: box._item is not None and self._toggle_group(box._item.props.group))
             img = Gtk.Image(pixel_size=18)
             # Keeps the name readable on narrow windows; the table scrolls sideways.
-            lbl = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, width_chars=14)
+            lbl = full_text_on_hover(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, width_chars=14))
             count = Gtk.Label(xalign=0)
             count.add_css_class("dim-label")
             count.add_css_class("numeric")

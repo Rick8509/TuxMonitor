@@ -5,7 +5,8 @@ from gi.repository import Gtk, Pango
 
 from . import Page
 from ..util import COLORS, battery_state, fmt_bytes, fmt_duration, fmt_net_rate, fmt_rate, temp_color, usage_color
-from ..widgets import Chart, Ring, Series, StatGrid, card, card_header, flow_append, legend_dot, responsive_flow
+from ..widgets import (Chart, Ring, Series, StatGrid, card, card_header, flow_append, full_text_on_hover, legend_dot,
+                       responsive_flow)
 
 
 class OverviewPage(Page):
@@ -110,9 +111,9 @@ class OverviewPage(Page):
             # Always asks for 10 letters of room, short name or long: the card
             # then has the same width whatever runs, so a long name can't push
             # it below "At a glance" (b3). A longer name still shows in full
-            # when there's room, else it ends in "…".
-            name = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
-                             width_chars=10, max_width_chars=10)
+            # when there's room, else it ends in "…" and shows in full on hover.
+            name = full_text_on_hover(Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+                                                width_chars=10, max_width_chars=10))
             bar = Gtk.LevelBar(min_value=0, max_value=100, valign=Gtk.Align.CENTER)
             bar.set_size_request(80, -1)
             bar.add_css_class("thin-level")

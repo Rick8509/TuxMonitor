@@ -394,6 +394,20 @@ def legend_dot(color: str, text: str) -> Gtk.Box:
     return box
 
 
+def full_text_on_hover(label: Gtk.Label) -> Gtk.Label:
+    """Shows the label's whole text as a tooltip, but only while the text is
+    cut short with "…" (a long process name, say)."""
+    def query(lbl, _x, _y, _keyboard, tooltip):
+        if not lbl.get_layout().is_ellipsized():
+            return False
+        tooltip.set_text(lbl.get_label())
+        return True
+
+    label.set_has_tooltip(True)
+    label.connect("query-tooltip", query)
+    return label
+
+
 def card(*children: Gtk.Widget, css: str = "", spacing: int = 12) -> Gtk.Box:
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing)
     box.add_css_class("tuxmonitor-card")
