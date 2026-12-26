@@ -228,10 +228,12 @@ class ProcessesPage(Page):
         self.btn_details.connect("clicked", lambda *_: self._show_details())
         self.btn_pause = Gtk.Button(icon_name="media-playback-pause-symbolic", tooltip_text="Stop / continue process")
         self.btn_pause.connect("clicked", lambda *_: self._toggle_pause())
+        # Kill is the red one: it can't be refused and loses unsaved work.
+        # End Process only asks, so it looks like the other buttons.
         self.btn_kill = Gtk.Button(label="Kill", tooltip_text="Force quit immediately (SIGKILL)")
+        self.btn_kill.add_css_class("destructive-action")
         self.btn_kill.connect("clicked", lambda *_: self._confirm(signal.SIGKILL))
         self.btn_end = Gtk.Button(label="End Process", tooltip_text="Ask the process to quit (Delete)")
-        self.btn_end.add_css_class("destructive-action")
         self.btn_end.connect("clicked", lambda *_: self._confirm(signal.SIGTERM))
         buttons = Gtk.Box(spacing=10, halign=Gtk.Align.END)
         for b in (self.btn_details, self.btn_pause, self.btn_kill, self.btn_end):
