@@ -69,9 +69,13 @@ class SensorsPage(Page):
         body.append(right)
         self.batt_card = card(hdr, body)
         flow_append(top, self.batt_card)
+        # The chart stretches within its row, but the row doesn't take the
+        # page's spare height when the page is shorter than the window.
+        top.set_vexpand(False)
         self.content.append(top)
 
-        self.content.append(self.section_title("Temperatures"))
+        self.temps_title = self.section_title("Temperatures")
+        self.content.append(self.temps_title)
         # Two columns where they fit, one on narrow windows; cards keep
         # their natural height.
         self.chips = Gtk.Box(layout_manager=MasonryLayout(columns=2, spacing=16))
@@ -116,8 +120,10 @@ class SensorsPage(Page):
             self.chips.append(card(hdr, sub, box, spacing=8))
 
     def update(self, s):
-        # Drop unpopulated sensors that report 0 °C.
-        temps = {chip: [e for e in entries if e.current and e.current > 0]
+        # Drop unpopulated sensors that report 0 °C, and the reading the
+        # CPU temperature card above already shows (b7).
+        temps = {chip: [e for i, e in enumerate(entries)
+                        if e.current and e.current > 0 and (chip, i) != s.cpu_temp_from]
                  for chip, entries in (s.temps or {}).items()}
         temps = {chip: entries for chip, entries in temps.items() if entries}
         if s.cpu_temp is not None:
@@ -133,7 +139,12 @@ class SensorsPage(Page):
                 bar, val = self._rows[(chip, i)]
                 bar.set_segments([(e.current / limit(e), temp_color(e.current))])
                 val.set_label(f"{e.current:.0f} °C")
-        self.empty.set_visible(not temps)
+        # A computer whose only sensor is the one in the card above has an
+        # empty list here, but it does have a sensor.
+        no_sensor = not temps and s.cpu_temp is None
+        self.temps_title.set_visible(bool(temps) or no_sensor)
+        self.chips.set_visible(bool(temps))
+        self.empty.set_visible(no_sensor)
 
         b = s.battery
         holder = self.batt_card.get_parent() or self.batt_card

@@ -44,6 +44,24 @@ def is_virtual_iface(name: str) -> bool:
     return bool(VIRTUAL_IFACE.match(name))
 
 
+def cpu_temp_source(temps: dict) -> tuple[str, int] | None:
+    """The reading to show as "the" CPU temperature, as (chip, its place in
+    temps[chip]): the processor's own sensor if there is one (Package on
+    Intel, Tctl or Tdie on AMD), else the first reading found."""
+    for chip in CPU_CHIPS:
+        entries = temps.get(chip)
+        if not entries:
+            continue
+        for i, e in enumerate(entries):
+            if e.label.startswith(("Package", "Tctl", "Tdie")):
+                return chip, i
+        return chip, 0
+    for chip, entries in temps.items():
+        if entries:
+            return chip, 0
+    return None
+
+
 def percent(part: float, whole: float) -> float:
     """The exact share. psutil's own percentages are already rounded to 0.1,
     and rounding them again turns 18.51% into 18%, where the widget says 19%."""
@@ -133,6 +151,9 @@ class Snapshot:
     partitions: list[dict] = field(default_factory=list)
     temps: dict[str, list] = field(default_factory=dict)
     cpu_temp: float | None = None
+    # Which reading that is: (chip, its place in s.temps[chip]), so the
+    # Sensors page can leave it out of its list (b7).
+    cpu_temp_from: tuple[str, int] | None = None
     fans: dict[str, list] = field(default_factory=dict)
     battery: Battery | None = None
     gpus: list[graphics.GpuSample] = field(default_factory=list)
@@ -395,7 +416,10 @@ class Sampler(GObject.Object):
 
         s.partitions = self._every("partitions", 5, self._partitions) or []
         s.temps = self._every("temps", 2, lambda: psutil.sensors_temperatures()) or {}
-        s.cpu_temp = self._cpu_temp(s.temps)
+        s.cpu_temp_from = cpu_temp_source(s.temps)
+        if s.cpu_temp_from:
+            chip, i = s.cpu_temp_from
+            s.cpu_temp = s.temps[chip][i].current
         s.fans = self._every("fans", 3, lambda: psutil.sensors_fans()) or {}
         s.battery = self._every("battery", 5, self._battery)
         s.uptime = time.time() - self.boot_time
@@ -435,20 +459,6 @@ class Sampler(GObject.Object):
         out.sort(key=lambda d: (d["mount"] != "/", d["mount"]))
         return out
 
-    @staticmethod
-    def _cpu_temp(temps: dict) -> float | None:
-        for chip in CPU_CHIPS:
-            entries = temps.get(chip)
-            if not entries:
-                continue
-            for e in entries:
-                if e.label.startswith(("Package", "Tctl", "Tdie")):
-                    return e.current
-            return entries[0].current
-        for entries in temps.values():
-            if entries:
-                return entries[0].current
-        return None
 
     def _processes(self, now: float) -> list[dict]:
         """Every process, read straight from /proc.
