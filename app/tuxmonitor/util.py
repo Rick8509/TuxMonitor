@@ -124,3 +124,26 @@ def usage_color(pct: float) -> str:
     if pct >= 75:
         return COLORS["warn"]
     return COLORS["cpu"]
+
+
+class FanList:
+    """Which fan rows to show. Some drivers report one fan twice: the ThinkPad
+    driver offers a "second fan" on single-fan models, reading the same
+    fan (b8). So the fans of one chip that carry the same label and have
+    always shown exactly the same speed are shown as one "Fan". Once their
+    speeds differ, they're real, separate fans, and each gets its row."""
+
+    def __init__(self):
+        self._separate: set[str] = set()
+
+    def rows(self, fans: dict) -> list[tuple[str, str, str, int]]:
+        """(key, chip, title, rpm) per row to show, from psutil's fan list."""
+        out = []
+        for chip, entries in fans.items():
+            if len({e.label for e in entries}) > 1 or len({e.current for e in entries}) > 1:
+                self._separate.add(chip)
+            if chip in self._separate:
+                out += [(f"{chip}:{i}", chip, e.label or f"Fan {i + 1}", e.current) for i, e in enumerate(entries)]
+            elif entries:
+                out.append((f"{chip}:0", chip, entries[0].label or "Fan", entries[0].current))
+        return out

@@ -4,7 +4,7 @@ from __future__ import annotations
 from gi.repository import Adw, Gtk
 
 from . import Page
-from ..util import COLORS, battery_state, fmt_duration, temp_color
+from ..util import COLORS, FanList, battery_state, fmt_duration, temp_color
 from ..widgets import (Chart, MasonryLayout, Ring, SegmentBar, Series, StatGrid, card, card_header, flow_append,
                        responsive_flow)
 
@@ -85,6 +85,7 @@ class SensorsPage(Page):
         self.fans.add_css_class("boxed-list")
         self.content.append(self.fans)
         self._fan_rows: dict[str, Adw.ActionRow] = {}
+        self._fan_list = FanList()
 
         self.empty = Adw.StatusPage(icon_name="tuxmonitor-sensors-symbolic", title="No temperature sensors found",
                                     description="Install lm-sensors and run “sudo sensors-detect” to enable more sensors.")
@@ -167,17 +168,16 @@ class SensorsPage(Page):
         fans = s.fans or {}
         self.fans_title.set_visible(bool(fans))
         self.fans.set_visible(bool(fans))
-        for chip, entries in fans.items():
-            for i, f in enumerate(entries):
-                key = f"{chip}:{i}"
-                row = self._fan_rows.get(key)
-                if row is None:
-                    row = Adw.ActionRow(use_markup=False, title=f.label or f"Fan {i + 1}", subtitle=chip_title(chip))
-                    row.add_prefix(Gtk.Image.new_from_icon_name("weather-windy-symbolic"))
-                    lbl = Gtk.Label()
-                    lbl.add_css_class("numeric")
-                    row.add_suffix(lbl)
-                    row.value = lbl
-                    self.fans.append(row)
-                    self._fan_rows[key] = row
-                row.value.set_label(f"{f.current} RPM")
+        for key, chip, title, rpm in self._fan_list.rows(fans):
+            row = self._fan_rows.get(key)
+            if row is None:
+                row = Adw.ActionRow(use_markup=False, subtitle=chip_title(chip))
+                row.add_prefix(Gtk.Image.new_from_icon_name("weather-windy-symbolic"))
+                lbl = Gtk.Label()
+                lbl.add_css_class("numeric")
+                row.add_suffix(lbl)
+                row.value = lbl
+                self.fans.append(row)
+                self._fan_rows[key] = row
+            row.set_title(title)  # "Fan" becomes "Fan 1" if a second fan turns out real
+            row.value.set_label(f"{rpm} RPM")
