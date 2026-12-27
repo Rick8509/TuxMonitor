@@ -45,7 +45,7 @@ TuxMonitor comes in two parts that work together:
 - **CPU**: total and kernel load, frequency, load average, context switches and a tile per thread
 - **Memory**: what your memory is used for, swap, history and the biggest users
 - **GPU**: how busy your graphics are, video memory, clock, temperature and power (AMD and Intel graphics)
-- **Storage**: read and write speed, space used on every drive, and activity per disk
+- **Storage**: read and write speed, space used on every drive, and each disk by its own name with its size and activity
 - **Network**: download and upload speed, totals, and each connection (Wi-Fi, Ethernet, mobile broadband) with the Wi-Fi network's name, its addresses and link speed, connected ones first
 - **Sensors**: every temperature sensor, grouped by chip, plus fans, and your battery with its health (what it holds compared with when it was new) and charge cycles
 - **System**: your Linux version, kernel, desktop, CPU, graphics and memory, with **Copy system info** for bug reports

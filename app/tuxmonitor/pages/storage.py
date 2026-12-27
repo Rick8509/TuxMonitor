@@ -98,13 +98,17 @@ class StoragePage(Page):
 
         for name, d in sorted(s.disks.items()):
             row, rate = self._disk_rows.get(name) or self._disk_row(name)
-            row.set_subtitle(f"Total read {fmt_bytes(d['read_total'])}  ·  written {fmt_bytes(d['write_total'])}")
+            # The drive's own name first, the system name after its size (b6).
+            row.set_title(d["model"] or f"/dev/{name}")
+            parts = [fmt_bytes(d["size"]) if d["size"] else "", f"/dev/{name}" if d["model"] else "",
+                     f"read {fmt_bytes(d['read_total'])}, written {fmt_bytes(d['write_total'])} since startup"]
+            row.set_subtitle("  ·  ".join(p for p in parts if p))
             rate.set_label(f"R {fmt_rate(d['read'])}   W {fmt_rate(d['write'])}")
 
 
 def Adw_ActionRow(name):
     from gi.repository import Adw
-    row = Adw.ActionRow(title=f"/dev/{name}")
+    row = Adw.ActionRow(title=f"/dev/{name}", use_markup=False)  # a drive's name may hold "&"
     icon = Gtk.Image.new_from_icon_name("drive-harddisk-symbolic")
     row.add_prefix(icon)
     return row

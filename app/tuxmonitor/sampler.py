@@ -20,6 +20,7 @@ import psutil
 from gi.repository import GLib, GObject
 
 from . import battery as batteries
+from . import diskinfo
 from . import gpu as graphics
 from . import netinfo
 from .battery import Battery
@@ -374,13 +375,19 @@ class Sampler(GObject.Object):
 
         # Disk I/O
         try:
+            # Name and size change only when a drive is swapped: look again now and then.
+            info = self._every("disk_info", 10, lambda: {
+                n: (diskinfo.model(n), diskinfo.size(n)) for n in os.listdir(diskinfo.SYS_BLOCK)
+                if PHYSICAL_DISK.match(n)}) or {}
             for name, c in (psutil.disk_io_counters(perdisk=True) or {}).items():
                 if not PHYSICAL_DISK.match(name):
                     continue
                 r = self._rate(f"dr:{name}", c.read_bytes, now)
                 w = self._rate(f"dw:{name}", c.write_bytes, now)
+                model, size = info.get(name, (None, 0))
                 s.disks[name] = {"read": r, "write": w,
-                                 "read_total": c.read_bytes, "write_total": c.write_bytes}
+                                 "read_total": c.read_bytes, "write_total": c.write_bytes,
+                                 "model": model, "size": size}
                 s.disk_read += r
                 s.disk_write += w
         except Exception:

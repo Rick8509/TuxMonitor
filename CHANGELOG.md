@@ -15,6 +15,7 @@ All notable changes to TuxMonitor are listed here.
 - Top bar: speeds start at kilo, like other monitors (“0.4kB” instead of “361B”, which changed every second), and say what they count: kB and MB for bytes (kb and Mb in bits) instead of K and M. Units are decimal, as GNOME writes them: 1 kB = 1000 bytes, and 1000 kB shows as 1.0 MB.
 - Dropdown and app: network speeds are written as in the top bar, from kilo on (“0.4 kB/s” instead of “361 B/s”) and in whole numbers from 10 (“12 kB/s”), so all three show the same number. The sidebar always shows it now. Disk speeds and amounts of data don't change.
 - Network: connections are called Wi-Fi, Ethernet or Mobile broadband instead of by their system names (wlp3s0, enp2s0, which now follow in small print). Wi-Fi says which network it's connected to, “Down” now reads “Not connected”, and connected ones come first, moving up by themselves when you plug in a cable or join a network.
+- Storage: each physical disk shows its own name (like “Samsung SSD 870 EVO”) and its size, with the system name (/dev/sda) after them. “Total read … written” now says “since startup”, which is what it counts.
 - Processes: Kill is now the red button, as it can't be refused and loses unsaved work. End Process (or End App), which only asks the program to quit, looks like the other buttons.
 - Dropdown: with Rings and Gauges, the temperature is at the top, as with Line graphs, instead of in a ring of its own. That leaves four rings: CPU, memory, GPU and disk (three without a GPU).
 
