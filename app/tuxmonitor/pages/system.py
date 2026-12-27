@@ -129,10 +129,6 @@ class SystemPage(Page):
             ]),
             ("TuxMonitor", [
                 ("Version", __version__),
-                ("Python", platform.python_version()),
-                ("GTK / libadwaita", f"{Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}"
-                                     f" / {Adw.get_major_version()}.{Adw.get_minor_version()}.{Adw.get_micro_version()}"),
-                ("psutil", psutil.__version__),
             ]),
         ]
         self.rows = {}

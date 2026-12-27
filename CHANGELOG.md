@@ -21,6 +21,7 @@ All notable changes to TuxMonitor are listed here.
 
 ### Removed
 - Top bar: the mini graphs next to each value, and their “Mini graphs” switch in the widget's settings. The dropdown keeps its line graphs.
+- System: the TuxMonitor section shows just its version, without the Python, GTK / libadwaita and psutil versions.
 
 ### Fixed
 - Dropdown and Overview: a process with a long name (the kernel's kworker/… names run to 37 letters) no longer makes the dropdown wider, or the Overview's Top processes card jump to the full width (in any window size: the card always asks for the same room). The name ends in “…” instead.
