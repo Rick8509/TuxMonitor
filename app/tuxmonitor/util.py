@@ -147,3 +147,25 @@ class FanList:
             elif entries:
                 out.append((f"{chip}:0", chip, entries[0].label or "Fan", entries[0].current))
         return out
+
+
+# Chips that measure the processor, the best first.
+CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "soc_thermal", "thinkpad", "acpitz")
+
+
+def cpu_temp_source(temps: dict) -> tuple[str, int] | None:
+    """The reading to show as "the" CPU temperature, as (chip, its place in
+    temps[chip]): the processor's own sensor if there is one (Package on
+    Intel, Tctl or Tdie on AMD), else the first reading found."""
+    for chip in CPU_CHIPS:
+        entries = temps.get(chip)
+        if not entries:
+            continue
+        for i, e in enumerate(entries):
+            if e.label.startswith(("Package", "Tctl", "Tdie")):
+                return chip, i
+        return chip, 0
+    for chip, entries in temps.items():
+        if entries:
+            return chip, 0
+    return None

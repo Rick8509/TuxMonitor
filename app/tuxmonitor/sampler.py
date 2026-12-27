@@ -24,11 +24,11 @@ from . import diskinfo
 from . import gpu as graphics
 from . import netinfo
 from .battery import Battery
+from .util import cpu_temp_source
 
 VIRTUAL_IFACE = re.compile(r"^(lo|veth|docker|br-|virbr|vnet|tun|tap|wg|zt|tailscale|vmnet|vboxnet|cni|flannel|kube)")
 PHYSICAL_DISK = re.compile(r"^(sd[a-z]+|nvme\d+n\d+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|mmcblk\d+)$")
 SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "overlay", "efivarfs", "fuse.snapfuse", "fuse.portal"}
-CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "soc_thermal", "thinkpad", "acpitz")
 
 HISTORY_SIZE = 120
 
@@ -42,24 +42,6 @@ STATES = {"R": "running", "S": "sleeping", "D": "disk-sleep", "T": "stopped", "t
 
 def is_virtual_iface(name: str) -> bool:
     return bool(VIRTUAL_IFACE.match(name))
-
-
-def cpu_temp_source(temps: dict) -> tuple[str, int] | None:
-    """The reading to show as "the" CPU temperature, as (chip, its place in
-    temps[chip]): the processor's own sensor if there is one (Package on
-    Intel, Tctl or Tdie on AMD), else the first reading found."""
-    for chip in CPU_CHIPS:
-        entries = temps.get(chip)
-        if not entries:
-            continue
-        for i, e in enumerate(entries):
-            if e.label.startswith(("Package", "Tctl", "Tdie")):
-                return chip, i
-        return chip, 0
-    for chip, entries in temps.items():
-        if entries:
-            return chip, 0
-    return None
 
 
 def percent(part: float, whole: float) -> float:

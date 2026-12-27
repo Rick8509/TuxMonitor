@@ -4,7 +4,7 @@
 import unittest
 from collections import namedtuple
 
-from tuxmonitor.sampler import cpu_temp_source
+from tuxmonitor.util import cpu_temp_source
 
 T = namedtuple("T", "label current high critical")
 
