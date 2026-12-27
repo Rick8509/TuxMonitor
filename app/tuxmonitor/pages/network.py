@@ -4,6 +4,7 @@ from __future__ import annotations
 from gi.repository import Adw, Gtk, Pango
 
 from . import Page
+from .. import netinfo
 from ..util import COLORS, fmt_bytes, fmt_net_rate
 from ..widgets import Chart, Series, StatGrid, big_value, card, card_header, legend_dot
 
@@ -53,6 +54,8 @@ class NetworkPage(Page):
         self.content.append(head)
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.list.add_css_class("boxed-list")
+        # Connected first, then not connected, then virtual ones (b5).
+        self.list.set_sort_func(lambda a, b: (a.tm_order > b.tm_order) - (a.tm_order < b.tm_order))
         self.content.append(self.list)
         self.rows: dict[str, tuple] = {}
 
@@ -61,11 +64,16 @@ class NetworkPage(Page):
         if self.sampler.latest:
             self.update(self.sampler.latest)
 
-    def _row(self, name):
-        row = Adw.ExpanderRow(use_markup=False, title=name)
-        icon = Gtk.Image.new_from_icon_name(
+    @staticmethod
+    def _icon_name(name, kind):
+        return netinfo.ICONS.get(kind) or (
             "network-wireless-symbolic" if name.startswith(("wl", "wlan")) else "network-wired-symbolic")
-        row.add_prefix(icon)
+
+    def _row(self, name, kind, order):
+        row = Adw.ExpanderRow(use_markup=False, title=netinfo.label(name, kind))
+        row.tm_order = order  # the list sorts as soon as the row is added
+        row.tm_icon = Gtk.Image.new_from_icon_name(self._icon_name(name, kind))
+        row.add_prefix(row.tm_icon)
         rate = Gtk.Label(xalign=1)
         rate.add_css_class("numeric")
         row.add_suffix(rate)
@@ -90,14 +98,28 @@ class NetworkPage(Page):
         self.stats.set("sess_down", fmt_bytes(max(0, s.net_total_down - sd)))
         self.stats.set("sess_up", fmt_bytes(max(0, s.net_total_up - su)))
 
-        for name, d in sorted(s.ifaces.items(), key=lambda kv: (kv[1]["virtual"], kv[0])):
+        resort = False
+        for name, d in s.ifaces.items():
             visible = self.show_virtual or not d["virtual"]
-            row, rate, details = self.rows.get(name) or self._row(name)
+            title = netinfo.label(name, d["kind"])
+            order = (d["virtual"], not d["isup"], title.casefold(), name)
+            row, rate, details = self.rows.get(name) or self._row(name, d["kind"], order)
+            if order != row.tm_order:
+                # Connected or disconnected (or its kind just became known).
+                row.tm_order = order
+                row.set_title(title)
+                row.tm_icon.set_from_icon_name(self._icon_name(name, d["kind"]))
+                resort = True
             row.set_visible(visible)
             if not visible:
                 continue
-            state = "Connected" if d["isup"] else "Down"
-            row.set_subtitle(state + ("  ·  virtual" if d["virtual"] else ""))
+            # A plain title ("Wi-Fi") with the system name (wlp3s0) after the state.
+            if d["isup"]:
+                state = f"Connected to {d['wifi']}" if d["wifi"] else "Connected"
+            else:
+                state = "Not connected"
+            extra = "virtual" if d["virtual"] else (name if title != name else "")
+            row.set_subtitle(state + (f"  ·  {extra}" if extra else ""))
             rate.set_label(f"↓ {fmt_net_rate(d['down'])}   ↑ {fmt_net_rate(d['up'])}")
             addrs = [a for fam, a in d["addrs"] if fam in ("AF_INET", "AF_INET6")]
             mac = next((a for fam, a in d["addrs"] if fam == "AF_PACKET"), "")
@@ -105,3 +127,5 @@ class NetworkPage(Page):
             speed = f"{d['speed']} Mb/s" if d["speed"] else "Unknown speed"
             details["link"].set_subtitle(f"{speed}  ·  MTU {d['mtu']}")
             details["totals"].set_subtitle(f"Received {fmt_bytes(d['recv'])}  ·  Sent {fmt_bytes(d['sent'])}")
+        if resort:
+            self.list.invalidate_sort()

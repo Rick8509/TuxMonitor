@@ -21,6 +21,7 @@ from gi.repository import GLib, GObject
 
 from . import battery as batteries
 from . import gpu as graphics
+from . import netinfo
 from .battery import Battery
 
 VIRTUAL_IFACE = re.compile(r"^(lo|veth|docker|br-|virbr|vnet|tun|tap|wg|zt|tailscale|vmnet|vboxnet|cni|flannel|kube)")
@@ -344,6 +345,9 @@ class Sampler(GObject.Object):
         # Network
         stats = self._every("if_stats", 5, psutil.net_if_stats) or {}
         addrs = self._every("if_addrs", 5, psutil.net_if_addrs) or {}
+        kinds = self._every("if_kinds", 10, lambda: {n: netinfo.kind(n) for n in stats}) or {}
+        wifi = self._every("wifi_names", 10, lambda: {
+            n: netinfo.wifi_name(n) for n, k in kinds.items() if k == "wifi" and n in stats and stats[n].isup}) or {}
         for name, c in psutil.net_io_counters(pernic=True).items():
             down = self._rate(f"rx:{name}", c.bytes_recv, now)
             up = self._rate(f"tx:{name}", c.bytes_sent, now)
@@ -352,6 +356,8 @@ class Sampler(GObject.Object):
                 "down": down, "up": up,
                 "recv": c.bytes_recv, "sent": c.bytes_sent,
                 "virtual": is_virtual_iface(name),
+                "kind": kinds.get(name),
+                "wifi": wifi.get(name),
                 "isup": bool(st_if and st_if.isup),
                 "speed": st_if.speed if st_if else 0,
                 "mtu": st_if.mtu if st_if else 0,
