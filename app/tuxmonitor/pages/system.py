@@ -16,7 +16,7 @@ from gi.repository import Adw, Gdk, Gtk
 from . import Page
 from .cpu import cpu_model
 from .. import __version__
-from ..util import device_name, fmt_bytes, fmt_duration
+from ..util import device_name, fmt_bytes, fmt_duration, fmt_installed, fmt_mem, installed_memory
 
 PCI_VENDORS = {"0x8086": "Intel", "0x10de": "NVIDIA", "0x1002": "AMD", "0x1af4": "Virtio", "0x15ad": "VMware",
                "0x80ee": "VirtualBox", "0x1234": "QEMU"}
@@ -106,6 +106,9 @@ class SystemPage(Page):
         vm = psutil.virtual_memory()
         root = psutil.disk_usage("/")
         boot = datetime.datetime.fromtimestamp(psutil.boot_time())
+        installed = installed_memory(vm.total)
+        memory = (f"{fmt_installed(installed)} installed, {fmt_mem(vm.total)} usable" if installed
+                  else fmt_mem(vm.total))
         self.info = [
             ("Software", [
                 ("Operating system", rel.get("PRETTY_NAME", platform.system())),
@@ -117,7 +120,7 @@ class SystemPage(Page):
             ("Hardware", [
                 ("Processor", f"{cpu_model()}  ×  {sampler.ncpu}"),
                 ("Graphics", "\n".join(gpus())),
-                ("Memory", fmt_bytes(vm.total)),
+                ("Memory", memory),
                 ("System disk", fmt_bytes(root.total)),
                 ("Architecture", platform.machine()),
             ]),

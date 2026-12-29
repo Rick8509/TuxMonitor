@@ -4,7 +4,7 @@ from __future__ import annotations
 from gi.repository import Gtk, Pango
 
 from . import Page
-from ..util import COLORS, fmt_bytes
+from ..util import COLORS, fmt_installed, fmt_mem, installed_memory
 from ..widgets import (Chart, Ring, SegmentBar, Series, StatGrid, card, card_header, flow_append,
                        full_text_on_hover, legend_dot, responsive_flow)
 
@@ -58,11 +58,20 @@ class MemoryPage(Page):
         # Details + top consumers
         bottom = responsive_flow(1, 2)
         self.stats = StatGrid(columns=2)
-        for key, title in (("total", "Total"), ("used", "Used"), ("available", "Available"), ("free", "Free"),
-                           ("cached", "Cached"), ("buffers", "Buffers"), ("shared", "Shared"), ("active", "Active")):
+        # What's installed, and what Linux can use of it: the rest is set
+        # aside when the computer starts (b12).
+        for key, title in (("installed", "Installed"), ("total", "Usable"), ("used", "Used"),
+                           ("available", "Available"), ("free", "Free"), ("cached", "Cached"),
+                           ("buffers", "Buffers"), ("shared", "Shared"), ("active", "Active")):
             self.stats.add(key, title)
+        # Wraps to the card's width, and asks for little: a long line would
+        # make the card ask for the whole width.
+        self.aside = Gtk.Label(xalign=0, wrap=True, visible=False, width_chars=20, max_width_chars=20)
+        self.aside.add_css_class("caption")
+        self.aside.add_css_class("dim-label")
+        self._installed = None
         hdr, _ = card_header("Details", "tuxmonitor-system-symbolic", "memory")
-        flow_append(bottom, card(hdr, self.stats))
+        flow_append(bottom, card(hdr, self.stats, self.aside))
 
         hdr, _ = card_header("Largest processes", "tuxmonitor-processes-symbolic", "memory")
         self.top_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -104,18 +113,18 @@ class MemoryPage(Page):
         bar.set_segments([(values[key] / total, color) for key, (_, _, color) in legend_labels.items()]
                          if total else [])
         for key, (dot, text, _) in legend_labels.items():
-            dot.label.set_label(f"{text}  {fmt_bytes(values[key])}")
+            dot.label.set_label(f"{text}  {fmt_mem(values[key])}")
 
     def update(self, s):
         m, sw = s.mem, s.swap
         used = m.total - m.available
         free = min(getattr(m, "free", 0), m.available)
-        self.ram_value.set_label(f"{fmt_bytes(used)} / {fmt_bytes(m.total)}")
+        self.ram_value.set_label(f"{fmt_mem(used)} / {fmt_mem(m.total)}")
         self.ram_ring.set_value(m.percent / 100, f"{m.percent:.0f}%", "in use")
         # What isn't used or free is cache Linux gives back when it's needed.
         self._show_parts(self.bar, self.leg, m.total, {"used": used, "cache": m.available - free, "free": free})
 
-        self.swap_value.set_label(f"{fmt_bytes(sw.used)} / {fmt_bytes(sw.total)}")
+        self.swap_value.set_label(f"{fmt_mem(sw.used)} / {fmt_mem(sw.total)}")
         if sw.total:
             self.swap_ring.set_value(sw.percent / 100, f"{sw.percent:.0f}%", "in use")
         else:
@@ -123,9 +132,18 @@ class MemoryPage(Page):
         self._show_parts(self.swap_bar, self.swap_leg, sw.total, {"used": sw.used, "free": sw.free})
         self.chart.queue_draw()
 
+        if self._installed is None:
+            self._installed = installed_memory(m.total) or 0
+            if self._installed:
+                self.stats.set("installed", fmt_installed(self._installed))
+                self.aside.set_label(f"{fmt_mem(self._installed - m.total)} of the {fmt_installed(self._installed)} "
+                                     "installed is set aside when the computer starts, for things like the built-in "
+                                     "graphics, the firmware and Linux itself.")
+            self.stats.show("installed", bool(self._installed))
+            self.aside.set_visible(bool(self._installed))
         for key in ("total", "available", "free", "cached", "buffers", "shared", "active"):
-            self.stats.set(key, fmt_bytes(getattr(m, key, 0)))
-        self.stats.set("used", fmt_bytes(used))
+            self.stats.set(key, fmt_mem(getattr(m, key, 0)))
+        self.stats.set("used", fmt_mem(used))
 
         if s.procs is not None:
             top = sorted(s.procs, key=lambda p: p["mem"], reverse=True)[:len(self.top_rows)]
@@ -137,4 +155,4 @@ class MemoryPage(Page):
                 if p:
                     name.set_label(p["name"])
                     bar.set_value(p["mem"] / largest)
-                    val.set_label(fmt_bytes(p["mem"]))
+                    val.set_label(fmt_mem(p["mem"]))

@@ -19,6 +19,8 @@ All notable changes to TuxMonitor are listed here.
 - Processes: Kill is now the red button, as it can't be refused and loses unsaved work. End Process (or End App), which only asks the program to quit, looks like the other buttons.
 - Dropdown: with Rings and Gauges, the temperature is at the top, as with Line graphs, instead of in a ring of its own. That leaves four rings: CPU, memory, GPU and disk (three without a GPU).
 - System: plain names for three rows: “Device name” instead of “Hostname” (the name GNOME Settings shows, including one typed there with spaces or capitals), “Display system” instead of “Windowing system”, and “System disk” instead of “Disk (/)”.
+- Memory is counted as it's sold (1 GB = 1024 MB), as GNOME Settings, Windows and macOS show it, in the app and the dropdown. A laptop with 16 GB no longer shows a puzzling “15.0 GB”; disks and network speeds are counted as before.
+- Memory: Details shows the memory installed (“16 GB”) and what Linux can use of it (“14.0 GB”), with a line on where the rest goes (built-in graphics, firmware, Linux itself). System shows both too: “16 GB installed, 14.0 GB usable”.
 
 ### Removed
 - Top bar: the mini graphs next to each value, and their “Mini graphs” switch in the widget's settings. The dropdown keeps its line graphs.

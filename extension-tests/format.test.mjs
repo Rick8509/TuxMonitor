@@ -2,7 +2,7 @@
 // Sizes and speeds as GNOME writes them, in the top bar and the dropdown.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {formatBytes, formatNetRate, formatRate, formatRateCompact} from '../extension/format.js';
+import {formatBytes, formatMem, formatNetRate, formatRate, formatRateCompact} from '../extension/format.js';
 
 test('sizes use decimal units and move on at 1000', () => {
     assert.equal(formatBytes(361), '361 B');
@@ -11,6 +11,16 @@ test('sizes use decimal units and move on at 1000', () => {
     assert.equal(formatBytes(999_500), '1.0 MB');
     assert.equal(formatBytes(12_345_678), '12.3 MB');
     assert.equal(formatBytes(15e9, 0), '15 GB');
+});
+
+test('memory is counted in 1024s, as it is sold', () => {
+    assert.equal(formatMem(361), '361 B');
+    assert.equal(formatMem(1024), '1.0 KB');
+    assert.equal(formatMem(16 * 1024 ** 3), '16.0 GB');
+    assert.equal(formatMem(14_981_513_216), '14.0 GB');
+    assert.equal(formatMem(14_981_513_216, 0), '14 GB');
+    assert.equal(formatMem(1000 * 1024 ** 2), '1.0 GB');
+    assert.equal(formatMem(2_642_505_728), '2.5 GB');
 });
 
 test('speeds in bytes or bits', () => {

@@ -12,7 +12,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango
 from . import Page
 from .. import apps
 from ..sampler import process_start
-from ..util import fmt_bytes, fmt_duration
+from ..util import fmt_duration, fmt_mem
 from ..widgets import full_text_on_hover
 
 VERBS = {signal.SIGTERM: "Ended", signal.SIGKILL: "Killed", signal.SIGSTOP: "Stopped", signal.SIGCONT: "Resumed"}
@@ -198,7 +198,7 @@ class ProcessesPage(Page):
         self._column("PID", "pid", lambda v: str(v) if v else "", numeric=True, width=80)
         self._column("User", "user", str, width=110)
         cpu_col = self._column("CPU", "cpu", lambda v: f"{v:.1f} %", numeric=True, width=90)
-        self._column("Memory", "mem", lambda v: fmt_bytes(v), numeric=True, width=100)
+        self._column("Memory", "mem", lambda v: fmt_mem(v), numeric=True, width=100)
         self._column("Threads", "threads", str, numeric=True, width=80)
         self._column("Status", "status", lambda v: STATUS.get(v, v.title()), width=100)
         self.view.sort_by_column(cpu_col, Gtk.SortType.DESCENDING)
@@ -736,9 +736,9 @@ class ProcessesPage(Page):
                 ("Working directory", safe(p.cwd)),
             ]),
             ("Resources", [
-                ("Resident memory", fmt_bytes(mi.rss) if hasattr(mi, "rss") else mi),
-                ("Virtual memory", fmt_bytes(mi.vms) if hasattr(mi, "vms") else "–"),
-                ("Unique memory (USS)", fmt_bytes(mem.uss) if hasattr(mem, "uss") else "Access denied"),
+                ("Resident memory", fmt_mem(mi.rss) if hasattr(mi, "rss") else mi),
+                ("Virtual memory", fmt_mem(mi.vms) if hasattr(mi, "vms") else "–"),
+                ("Unique memory (USS)", fmt_mem(mem.uss) if hasattr(mem, "uss") else "Access denied"),
                 ("Open files", safe(lambda: len(p.open_files()))),
                 ("Network connections", safe(lambda: len(p.net_connections()))),
                 ("CPU time", safe(lambda: fmt_duration(sum(p.cpu_times()[:2])))),

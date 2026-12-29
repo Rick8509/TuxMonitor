@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import shlex
 import socket
 
@@ -33,24 +34,53 @@ def hex_to_rgb(color: str) -> tuple[float, float, float]:
 # units, 1 kB = 1000 B, the next unit from 1000 on.
 BYTES = ("B", "kB", "MB", "GB", "TB", "PB")
 BITS = ("b", "kb", "Mb", "Gb", "Tb", "Pb")
+# Memory is counted as it's sold, and as GNOME Settings, Windows and macOS
+# show it: 1 GB = 1024 MB = 1024³ bytes (b12). Disks and network stay in 1000s.
+MEM = ("B", "KB", "MB", "GB", "TB", "PB")
 
 # Network speeds in bytes (MB/s, the default) or bits (Mb/s): main menu →
 # Network Speed.
 NET_BITS = False
 
 
-def _fmt(n: float, units, decimals: int) -> str:
+def _fmt(n: float, units, decimals: int, base: int = 1000) -> str:
     v = float(n)
     i = 0
     # The limits are where rounding would show "1000" or "100.0".
     while v >= 999.5 and i < len(units) - 1:
-        v /= 1000
+        v /= base
         i += 1
     return f"{v:.0f} {units[i]}" if i == 0 or v >= 99.95 else f"{v:.{decimals}f} {units[i]}"
 
 
 def fmt_bytes(n: float, decimals: int = 1) -> str:
     return _fmt(n, BYTES, decimals)
+
+
+def fmt_mem(n: float, decimals: int = 1) -> str:
+    """A memory size, counted in 1024s: 16 GiB of memory is "16.0 GB"."""
+    return _fmt(n, MEM, decimals, 1024)
+
+
+def fmt_installed(n: float) -> str:
+    """Installed memory as it's sold: "16 GB", not "16.0 GB"."""
+    return fmt_mem(n).replace(".0 ", " ")
+
+
+_MEM_MODULE = re.compile(r"^E:MEMORY_DEVICE_\d+_SIZE=(\d+)$")
+
+
+def installed_memory(usable: float, path: str = "/run/udev/data/+dmi:id") -> int | None:
+    """The memory installed in the computer, found as GNOME Settings finds
+    it: the sizes of the memory modules the firmware lists, which udev keeps
+    for /sys/devices/virtual/dmi/id. None where they aren't listed (many
+    virtual machines) or don't add up to at least what Linux can use."""
+    try:
+        with open(path) as f:
+            total = sum(int(m.group(1)) for line in f if (m := _MEM_MODULE.match(line.strip())))
+    except (OSError, ValueError):
+        return None
+    return total if total >= usable else None
 
 
 def fmt_rate(n: float) -> str:

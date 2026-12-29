@@ -7,14 +7,17 @@
 
 const BYTES = ['B', 'kB', 'MB', 'GB', 'TB'];
 const BITS = ['b', 'kb', 'Mb', 'Gb', 'Tb'];
+// Memory is counted as it's sold, and as GNOME Settings, Windows and macOS
+// show it: 1 GB = 1024 MB = 1024³ bytes. Disks and network stay in 1000s.
+const MEM = ['B', 'KB', 'MB', 'GB', 'TB'];
 
 // From `unit` (an index into `units`) up, until the number is below 1000.
 // The limit is where rounding would show "1000".
-function scale(value, units, unit = 0) {
-    let v = value / 1000 ** unit;
+function scale(value, units, unit = 0, base = 1000) {
+    let v = value / base ** unit;
     let i = unit;
     while (v >= 999.5 && i < units.length - 1) {
-        v /= 1000;
+        v /= base;
         i++;
     }
     return [v, units[i], i];
@@ -22,6 +25,12 @@ function scale(value, units, unit = 0) {
 
 export function formatBytes(bytes, decimals = 1) {
     const [v, unit, i] = scale(bytes, BYTES);
+    return `${v.toFixed(i === 0 || v >= 99.95 ? 0 : decimals)} ${unit}`;
+}
+
+// A memory size, counted in 1024s: 16 GiB of memory is "16.0 GB".
+export function formatMem(bytes, decimals = 1) {
+    const [v, unit, i] = scale(bytes, MEM, 0, 1024);
     return `${v.toFixed(i === 0 || v >= 99.95 ? 0 : decimals)} ${unit}`;
 }
 

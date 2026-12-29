@@ -4,7 +4,7 @@ from __future__ import annotations
 from gi.repository import Gtk, Pango
 
 from . import Page
-from ..util import COLORS, battery_state, fmt_bytes, fmt_duration, fmt_net_rate, fmt_rate, temp_color, usage_color
+from ..util import COLORS, battery_state, fmt_bytes, fmt_duration, fmt_mem, fmt_net_rate, fmt_rate, temp_color, usage_color
 from ..widgets import (Chart, Ring, Series, StatGrid, card, card_header, flow_append, full_text_on_hover, legend_dot,
                        responsive_flow)
 
@@ -159,7 +159,7 @@ class OverviewPage(Page):
 
         ring, sub = self.rings["memory"]
         ring.set_value(s.mem.percent / 100, f"{s.mem.percent:.0f}%")
-        sub.set_label(f"{fmt_bytes(s.mem.total - s.mem.available)} of {fmt_bytes(s.mem.total)}")
+        sub.set_label(f"{fmt_mem(s.mem.total - s.mem.available)} of {fmt_mem(s.mem.total)}")
 
         ring, sub = self.rings["disk"]
         root = next((p for p in s.partitions if p["mount"] == "/"), s.partitions[0] if s.partitions else None)
@@ -181,7 +181,7 @@ class OverviewPage(Page):
         freq = s.freq.current if s.freq else None
         self.cpu_detail.set_label(f"user {s.cpu_user:.0f}% · sys {s.cpu_system:.0f}% · iowait {s.cpu_iowait:.0f}%")
         self.mem_value.set_label(f"{s.mem.percent:.0f}%")
-        self.mem_detail.set_label(f"swap {fmt_bytes(s.swap.used)} / {fmt_bytes(s.swap.total)}")
+        self.mem_detail.set_label(f"swap {fmt_mem(s.swap.used)} / {fmt_mem(s.swap.total)}")
         self.net_value.set_label(f"↓ {fmt_net_rate(s.net_down)}  ↑ {fmt_net_rate(s.net_up)}")
         self.net_down_legend.label.set_label(f"Down {fmt_net_rate(s.net_down)}")
         self.net_up_legend.label.set_label(f"Up {fmt_net_rate(s.net_up)}")
@@ -201,7 +201,7 @@ class OverviewPage(Page):
                     name.set_label(p["name"])
                     bar.set_value(min(100.0, p["cpu"]))
                     cpu.set_label(f"{p['cpu']:.1f}%")
-                    mem.set_label(fmt_bytes(p["mem"]))
+                    mem.set_label(fmt_mem(p["mem"]))
 
         # facts
         fv = self.fact_values

@@ -21,7 +21,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension, gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Watch} from './alerts.js';
-import {formatBytes, formatNetRate, formatRate, formatRateCompact} from './format.js';
+import {formatBytes, formatMem, formatNetRate, formatRate, formatRateCompact} from './format.js';
 import {StatsReader, History, formatClock, formatDuration} from './stats.js';
 
 const APP_ID = 'io.github.Rick8509.TuxMonitor';
@@ -850,7 +850,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             R.cpu.set(this._cpu / 100, `${Math.round(this._cpu)}%`,
                 freq ? `${freq.toFixed(2)} GHz` : _('%d threads').format(s.ncpu));
             R.memory.set(this._mem.percent / 100, `${Math.round(this._mem.percent)}%`,
-                `${formatBytes(this._mem.used, 1)} / ${formatBytes(this._mem.total, 0)}`);
+                `${formatMem(this._mem.used, 1)} / ${formatMem(this._mem.total, 0)}`);
             if (this._gpu !== null)
                 R.gpu.set(this._gpu / 100, `${Math.round(this._gpu)}%`, gpu?.clock ? formatClock(gpu.clock) : ' ');
             R.disk.set(this._root.percent / 100, `${Math.round(this._root.percent)}%`,
@@ -865,7 +865,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             : _('%d threads').format(s.ncpu);
 
         c.memory.value.text = `${Math.round(this._mem.percent)}%`;
-        c.memory.subtitle.text = _('%s of %s').format(formatBytes(this._mem.used), formatBytes(this._mem.total));
+        c.memory.subtitle.text = _('%s of %s').format(formatMem(this._mem.used), formatMem(this._mem.total));
 
         c.network.value.text = formatNetRate(this._net.down, this._netBits);
         c.network.subtitle.text = formatNetRate(this._net.up, this._netBits);
@@ -874,7 +874,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
             c.gpu.value.text = `${Math.round(this._gpu)}%`;
             const parts = [];
             if (gpu?.total)
-                parts.push(_('video memory %s of %s').format(formatBytes(gpu.used), formatBytes(gpu.total)));
+                parts.push(_('video memory %s of %s').format(formatMem(gpu.used), formatMem(gpu.total)));
             if (gpu?.clock)
                 parts.push(formatClock(gpu.clock));
             c.gpu.subtitle.text = parts.join(' · ') || ' ';
@@ -902,7 +902,7 @@ class TuxMonitorIndicator extends PanelMenu.Button {
                 return;
             r.name.text = p.name;
             r.cpu.text = `${p.cpu.toFixed(1)}%`;
-            r.mem.text = formatBytes(p.rss, 0);
+            r.mem.text = formatMem(p.rss, 0);
             r.bar.width = Math.max(2, Math.round(Math.min(100, p.cpu) / 100 * 48));
         });
         // The list re-sorts every refresh: the row under the pointer may

@@ -4,7 +4,7 @@ from __future__ import annotations
 from gi.repository import Adw, Gtk, Pango
 
 from . import Page
-from ..util import COLORS, fmt_bytes, fmt_freq
+from ..util import COLORS, fmt_freq, fmt_mem
 from ..widgets import (Chart, Ring, SegmentBar, Series, StatGrid, big_value, card, card_header, flow_append,
                        legend_dot, responsive_flow)
 
@@ -134,11 +134,11 @@ class GpuPage(Page):
             if "ring" in view and g.vram_total:
                 share = g.vram_used / g.vram_total
                 view["ring"].set_value(share, f"{share * 100:.0f}%", "in use")
-                view["mem_value"].set_label(f"{fmt_bytes(g.vram_used)} / {fmt_bytes(g.vram_total)}")
+                view["mem_value"].set_label(f"{fmt_mem(g.vram_used)} / {fmt_mem(g.vram_total)}")
                 for key, used, total in (("vram", g.vram_used, g.vram_total),
                                          ("shared", g.shared_used, g.shared_total)):
                     bar, amount = view[key]
                     if used is None or not total:
                         continue
                     bar.set_segments([(used / total, COLORS["gpu"]), ((total - used) / total, FREE)])
-                    amount.set_label(f"{fmt_bytes(used)} of {fmt_bytes(total)}")
+                    amount.set_label(f"{fmt_mem(used)} of {fmt_mem(total)}")

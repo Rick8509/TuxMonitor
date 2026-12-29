@@ -43,7 +43,7 @@ TuxMonitor comes in two parts that work together:
 - **Overview**: rings for CPU, memory, disk and temperature, live charts and the top processes
 - **Processes**: grouped by app (all of a browser's processes as one row, with their CPU and memory added up), or one row per process; sort, search, and show all processes or only yours; end, kill, stop and continue a process or a whole app (asks for your password when needed); double-click a process for details like its command line, open files and connections
 - **CPU**: total and kernel load, frequency, load average, context switches and a tile per thread
-- **Memory**: what your memory is used for, swap, history and the biggest users
+- **Memory**: how much memory is installed and how much Linux can use, what it's used for, swap, history and the biggest users
 - **GPU**: how busy your graphics are, video memory, clock, temperature and power (AMD and Intel graphics)
 - **Storage**: read and write speed, space used on every drive, and each disk by its own name with its size and activity
 - **Network**: download and upload speed, totals, and each connection (Wi-Fi, Ethernet, mobile broadband) with the Wi-Fi network's name, its addresses and link speed, connected ones first
