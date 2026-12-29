@@ -18,6 +18,7 @@ All notable changes to TuxMonitor are listed here.
 - Storage: each physical disk shows its own name (like “Samsung SSD 870 EVO”) and its size, with the system name (/dev/sda) after them. “Total read … written” now says “since startup”, which is what it counts.
 - Processes: Kill is now the red button, as it can't be refused and loses unsaved work. End Process (or End App), which only asks the program to quit, looks like the other buttons.
 - Dropdown: with Rings and Gauges, the temperature is at the top, as with Line graphs, instead of in a ring of its own. That leaves four rings: CPU, memory, GPU and disk (three without a GPU).
+- System: plain names for three rows: “Device name” instead of “Hostname” (the name GNOME Settings shows, including one typed there with spaces or capitals), “Display system” instead of “Windowing system”, and “System disk” instead of “Disk (/)”.
 
 ### Removed
 - Top bar: the mini graphs next to each value, and their “Mini graphs” switch in the widget's settings. The dropdown keeps its line graphs.

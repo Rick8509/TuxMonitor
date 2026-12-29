@@ -8,7 +8,6 @@ import platform
 import re
 import shlex
 import shutil
-import socket
 import subprocess
 
 import psutil
@@ -17,7 +16,7 @@ from gi.repository import Adw, Gdk, Gtk
 from . import Page
 from .cpu import cpu_model
 from .. import __version__
-from ..util import fmt_bytes, fmt_duration
+from ..util import device_name, fmt_bytes, fmt_duration
 
 PCI_VENDORS = {"0x8086": "Intel", "0x10de": "NVIDIA", "0x1002": "AMD", "0x1af4": "Virtio", "0x15ad": "VMware",
                "0x80ee": "VirtualBox", "0x1234": "QEMU"}
@@ -93,7 +92,7 @@ class SystemPage(Page):
         logo.set_pixel_size(96)
         name = Gtk.Label(label=rel.get("PRETTY_NAME", platform.system()))
         name.add_css_class("title-1")
-        host = Gtk.Label(label=socket.gethostname())
+        host = Gtk.Label(label=device_name())
         host.add_css_class("dim-label")
         hero.append(logo)
         hero.append(name)
@@ -112,14 +111,14 @@ class SystemPage(Page):
                 ("Operating system", rel.get("PRETTY_NAME", platform.system())),
                 ("Kernel", f"{platform.system()} {platform.release()}"),
                 ("Desktop", f"{os.environ.get('XDG_CURRENT_DESKTOP', 'Unknown').replace(':', ' / ')}"),
-                ("Windowing system", os.environ.get("XDG_SESSION_TYPE", "Unknown").title()),
-                ("Hostname", socket.gethostname()),
+                ("Display system", os.environ.get("XDG_SESSION_TYPE", "Unknown").title()),
+                ("Device name", device_name()),
             ]),
             ("Hardware", [
                 ("Processor", f"{cpu_model()}  ×  {sampler.ncpu}"),
                 ("Graphics", "\n".join(gpus())),
                 ("Memory", fmt_bytes(vm.total)),
-                ("Disk (/)", fmt_bytes(root.total)),
+                ("System disk", fmt_bytes(root.total)),
                 ("Architecture", platform.machine()),
             ]),
             ("Status", [

@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import shlex
+import socket
+
 COLORS = {
     "cpu": "#8b7bff",
     "system": "#f472b6",
@@ -169,3 +172,20 @@ def cpu_temp_source(temps: dict) -> tuple[str, int] | None:
         if entries:
             return chip, 0
     return None
+
+
+def device_name(machine_info: str = "/etc/machine-info") -> str:
+    """The computer's name as GNOME Settings shows it ("Device Name"): the
+    name typed there (kept as PRETTY_HOSTNAME), else the hostname Linux
+    makes of it ("Rick's ThinkPad" becomes "Ricks-ThinkPad")."""
+    try:
+        with open(machine_info) as f:
+            for line in f:
+                key, _, value = line.strip().partition("=")
+                if key == "PRETTY_HOSTNAME":
+                    name = " ".join(shlex.split(value)).strip()
+                    if name:
+                        return name
+    except (OSError, ValueError):
+        pass
+    return socket.gethostname()
